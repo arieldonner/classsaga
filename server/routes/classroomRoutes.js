@@ -1,7 +1,7 @@
 const express = require("express");
 const Classroom = require("../models/Classroom");
 const Pet = require("../models/Pet");
-const generateJoinCode = require("../utils/generateJoinCode");
+const { generateUniqueJoinCode } = require("../utils/generateJoinCode");
 const { protect } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -19,13 +19,7 @@ router.post("/", protect, async (req, res) => {
             return res.status(400).json({ message: "Classroom name is required." });
         }
 
-        let joinCode;
-        let existingClassroom;
-
-        do {
-            joinCode = generateJoinCode();
-            existingClassroom = await Classroom.findOne({ joinCode });
-        } while (existingClassroom);
+        const joinCode = await generateUniqueJoinCode(Classroom);
 
         const classroom = await Classroom.create({
             name,
@@ -59,6 +53,31 @@ router.get("/my-classrooms", protect, async (req, res) => {
 });
 
 // Student joins a classroom by join code
+// Regenerate a classroom's join code
+router.patch("/:id/join-code", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can change join codes." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        classroom.joinCode = await generateUniqueJoinCode(Classroom);
+        await classroom.save();
+
+        res.json({ joinCode: classroom.joinCode });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to regenerate join code." });
+    }
+});
+
 router.post("/join", protect, async (req, res) => {
     try {
         if (req.user.role !== "student") {
@@ -182,6 +201,10 @@ router.put("/:id", protect, async (req, res) => {
 
         await classroom.save();
 
+        // match the shape of GET /:id, which the client replaces wholesale
+        await classroom.populate("students", "name username points");
+        await classroom.populate("teacher", "name");
+
         res.json(classroom);
     } catch (err) {
         res.status(500).json({ message: "Failed to update classroom." });
@@ -251,7 +274,8 @@ router.delete("/:id/students/:studentId", protect, async (req, res) => {
             { _id: req.params.id, teacher: req.user._id },
             { $pull: { students: req.params.studentId } },
             { new: true }
-        ).populate("students", "name username points");
+        ).populate("students", "name username points")
+            .populate("teacher", "name");
 
         if (!classroom) {
             return res.status(404).json({ message: "Classroom not found." });

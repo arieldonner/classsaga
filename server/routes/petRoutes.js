@@ -529,7 +529,18 @@ router.patch("/:id/rename", protect, async (req, res) => {
         if (!pet) {
             return res.status(404).json({ message: "Pet not found." });
         }
-        res.json(pet);
+
+        // same shape as GET /my-pet, which the client replaces wholesale
+        const petType = PET_TYPES[pet.species];
+        const studentLevel = await getStudentLevel(req.user._id);
+
+        res.json({
+            ...pet.toObject(),
+            studentLevel,
+            hurtAdjust: petType?.hurtAdjust || null,
+            animationOffsets: petType?.animationOffsets || {},
+            artFacing: petType?.artFacing || "left",
+        });
     } catch (err) {
         res.status(500).json({ message: "Failed to rename pet." });
     }

@@ -20,6 +20,7 @@ export default function TeacherClassroomDetails() {
     const [editName, setEditName] = useState("");
     const [editDescription, setEditDescription] = useState("");
     const [editError, setEditError] = useState("");
+    const [regenerating, setRegenerating] = useState(false);
 
     const [activity, setActivity] = useState([]);
     const [loadingActivity, setLoadingActivity] = useState(true);
@@ -32,6 +33,11 @@ export default function TeacherClassroomDetails() {
         "Homework completed",
         "Class participation",
         "Helping others",
+        "Showed kindness",
+        "Great teamwork",
+        "Stayed focused",
+        "Improved on a goal",
+        "Ready to learn",
         "Test bonus",
         "Extra credit",
     ];
@@ -71,6 +77,29 @@ export default function TeacherClassroomDetails() {
         setEditDescription(classroom.description || "");
         setEditError("");
         setEditing(true);
+    };
+
+    const handleRegenerateJoinCode = async () => {
+        const confirmed = window.confirm(
+            "Generate a new join code?\n\n" +
+            "The current code stops working immediately. Students already in the " +
+            "classroom stay enrolled, but anyone using the old code to join will " +
+            "need the new one."
+        );
+
+        if (!confirmed) return;
+
+        setEditError("");
+        setRegenerating(true);
+
+        try {
+            const res = await api.patch(`/api/classrooms/${id}/join-code`);
+            setClassroom((prev) => ({ ...prev, joinCode: res.data.joinCode }));
+        } catch (err) {
+            setEditError(err.response?.data?.message || "Failed to regenerate join code.");
+        } finally {
+            setRegenerating(false);
+        }
     };
 
     const handleUpdateClassroom = async (e) => {
@@ -223,6 +252,24 @@ export default function TeacherClassroomDetails() {
 
                         <p className="mb-1">
                             <strong>Join Code:</strong> {classroom.joinCode}
+
+                            {editing && (
+                                <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={handleRegenerateJoinCode}
+                                    disabled={regenerating}
+                                    title="Generate a new join code"
+                                    style={{
+                                        color: "var(--color-text)",
+                                        background: "none",
+                                        border: "none",
+                                        padding: "0 6px",
+                                    }}
+                                >
+                                    <i className={`bi ${regenerating ? "bi-hourglass-split" : "bi-arrow-repeat"}`} />
+                                </button>
+                            )}
                         </p>
 
                         {classroom.teacher && (
