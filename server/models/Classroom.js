@@ -28,6 +28,12 @@ const classroomSchema = new mongoose.Schema(
                 ref: "User",
             },
         ],
+        blockedStudents: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "User",
+            },
+        ],
         isArchived: {
             type: Boolean,
             default: false,

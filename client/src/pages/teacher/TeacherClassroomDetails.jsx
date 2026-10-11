@@ -16,11 +16,6 @@ export default function TeacherClassroomDetails() {
     const [awardSuccess, setAwardSuccess] = useState("");
     const [awarding, setAwarding] = useState(false);
 
-    const [editing, setEditing] = useState(false);
-    const [editName, setEditName] = useState("");
-    const [editDescription, setEditDescription] = useState("");
-    const [editError, setEditError] = useState("");
-    const [regenerating, setRegenerating] = useState(false);
 
     const [activity, setActivity] = useState([]);
     const [loadingActivity, setLoadingActivity] = useState(true);
@@ -71,73 +66,6 @@ export default function TeacherClassroomDetails() {
     useEffect(() => {
         fetchActivity();
     }, [id]);
-
-    const startEdit = () => {
-        setEditName(classroom.name);
-        setEditDescription(classroom.description || "");
-        setEditError("");
-        setEditing(true);
-    };
-
-    const handleRegenerateJoinCode = async () => {
-        const confirmed = window.confirm(
-            "Generate a new join code?\n\n" +
-            "The current code stops working immediately. Students already in the " +
-            "classroom stay enrolled, but anyone using the old code to join will " +
-            "need the new one."
-        );
-
-        if (!confirmed) return;
-
-        setEditError("");
-        setRegenerating(true);
-
-        try {
-            const res = await api.patch(`/api/classrooms/${id}/join-code`);
-            setClassroom((prev) => ({ ...prev, joinCode: res.data.joinCode }));
-        } catch (err) {
-            setEditError(err.response?.data?.message || "Failed to regenerate join code.");
-        } finally {
-            setRegenerating(false);
-        }
-    };
-
-    const handleUpdateClassroom = async (e) => {
-        e.preventDefault();
-        setEditError("");
-
-        if (!editName.trim()) {
-            setEditError("Classroom name is required.");
-            return;
-        }
-
-        try {
-            const res = await api.put(`/api/classrooms/${id}`, {
-                name: editName.trim(),
-                description: editDescription.trim(),
-            });
-
-            setClassroom(res.data);
-            setEditing(false);
-        } catch (err) {
-            setEditError(err.response?.data?.message || "Failed to update classroom.");
-        }
-    };
-
-    const handleArchiveClassroom = async () => {
-        const confirmed = window.confirm(
-            "Archive this classroom? It will no longer appear on your active dashboard."
-        );
-
-        if (!confirmed) return;
-
-        try {
-            await api.patch(`/api/classrooms/${id}/archive`);
-            window.location.href = "/teacher";
-        } catch (err) {
-            setError(err.response?.data?.message || "Failed to archive classroom.");
-        }
-    };
 
     const handleStudentToggle = (studentId) => {
         setSelectedStudents((prev) =>
@@ -205,6 +133,24 @@ export default function TeacherClassroomDetails() {
         }
     };
 
+    const handleBlockStudent = async (studentId, studentName) => {
+        const confirmed = window.confirm(
+            `Block ${studentName} from this classroom?\n\n` +
+            "They are removed from your roster and cannot rejoin with the class code. " +
+            "Their points and pet are kept, and you can unblock them at any time."
+        );
+
+        if (!confirmed) return;
+
+        try {
+            const res = await api.post(`/api/classrooms/${id}/students/${studentId}/block`);
+            setClassroom(res.data);
+            setSelectedStudents((prev) => prev.filter((sid) => sid !== studentId));
+        } catch (err) {
+            setAwardError(err.response?.data?.message || "Failed to block student.");
+        }
+    };
+
     const handleRemoveStudent = async (studentId, studentName) => {
         if (!window.confirm(`Remove ${studentName} from this classroom?`)) return;
         try {
@@ -253,23 +199,6 @@ export default function TeacherClassroomDetails() {
                         <p className="mb-1">
                             <strong>Join Code:</strong> {classroom.joinCode}
 
-                            {editing && (
-                                <button
-                                    type="button"
-                                    className="btn btn-sm"
-                                    onClick={handleRegenerateJoinCode}
-                                    disabled={regenerating}
-                                    title="Generate a new join code"
-                                    style={{
-                                        color: "var(--color-text)",
-                                        background: "none",
-                                        border: "none",
-                                        padding: "0 6px",
-                                    }}
-                                >
-                                    <i className={`bi ${regenerating ? "bi-hourglass-split" : "bi-arrow-repeat"}`} />
-                                </button>
-                            )}
                         </p>
 
                         {classroom.teacher && (
@@ -280,67 +209,16 @@ export default function TeacherClassroomDetails() {
                     </div>
 
                     <div className="d-flex gap-2">
-                        <button
-                            type="button"
+                        <Link
+                            to={`/teacher/classrooms/${id}/settings`}
                             className="btn btn-sm btn-outline-secondary"
-                            onClick={startEdit}
                         >
-                            Edit
-                        </button>
-
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={handleArchiveClassroom}
-                        >
-                            Archive
-                        </button>
+                            <i className="bi bi-gear me-1" />
+                            Settings
+                        </Link>
                     </div>
                 </div>
 
-                {editing && (
-                    <form className="mt-4" onSubmit={handleUpdateClassroom}>
-                        <h5 className="mb-3">Edit Classroom</h5>
-
-                        {editError && (
-                            <div className="alert alert-danger">{editError}</div>
-                        )}
-
-                        <div className="mb-3">
-                            <label className="form-label">Classroom Name</label>
-                            <input
-                                type="text"
-                                className="form-control"
-                                value={editName}
-                                onChange={(e) => setEditName(e.target.value)}
-                            />
-                        </div>
-
-                        <div className="mb-3">
-                            <label className="form-label">Description</label>
-                            <textarea
-                                className="form-control"
-                                value={editDescription}
-                                onChange={(e) => setEditDescription(e.target.value)}
-                                rows={3}
-                            />
-                        </div>
-
-                        <div className="d-flex gap-2">
-                            <button type="submit" className="btn btn-primary">
-                                Save Changes
-                            </button>
-
-                            <button
-                                type="button"
-                                className="btn btn-outline-secondary"
-                                onClick={() => setEditing(false)}
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                )}
             </div>
 
             <div className="card shadow-sm p-4 mb-4">
@@ -484,14 +362,27 @@ export default function TeacherClassroomDetails() {
 
                         <div className="d-flex align-items-center gap-3">
                             {hoveredStudent === student._id && (
-                                <button
-                                    type="button"
-                                    className="btn btn-sm"
-                                    style={{ color: "#c0392b", border: "none", background: "none", padding: "0 4px" }}
-                                    onClick={(e) => { e.stopPropagation(); handleRemoveStudent(student._id, student.name); }}
-                                >
-                                    <i className="bi bi-trash"></i>
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        title={`Block ${student.name}`}
+                                        style={{ color: "#c0392b", border: "none", background: "none", padding: "0 4px" }}
+                                        onClick={(e) => { e.stopPropagation(); handleBlockStudent(student._id, student.name); }}
+                                    >
+                                        <i className="bi bi-slash-circle"></i>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        title={`Remove ${student.name}`}
+                                        style={{ color: "#c0392b", border: "none", background: "none", padding: "0 4px" }}
+                                        onClick={(e) => { e.stopPropagation(); handleRemoveStudent(student._id, student.name); }}
+                                    >
+                                        <i className="bi bi-trash"></i>
+                                    </button>
+                                </>
                             )}
                             <input
                                 type="checkbox"
@@ -506,6 +397,7 @@ export default function TeacherClassroomDetails() {
                     ))}
                 </div>
                 )}
+
             </div>
 
             <div className="card shadow-sm p-4 mb-4">

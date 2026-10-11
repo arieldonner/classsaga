@@ -9,6 +9,7 @@ import Navbar from "./components/Navbar";
 import CreateClassroom from "./pages/teacher/CreateClassroom";
 import JoinClassroom from "./pages/student/JoinClassroom";
 import TeacherClassroomDetails from "./pages/teacher/TeacherClassroomDetails";
+import ClassroomSettings from "./pages/teacher/ClassroomSettings";
 import StudentPet from "./pages/student/StudentPet";
 import StudentShop from "./pages/student/StudentShop";
 import TeacherStudentOverview from "./pages/teacher/TeacherStudentOverview";
@@ -27,6 +28,7 @@ function App() {
         <Route path="/teacher/classrooms/new" element={<ProtectedRoute role="teacher"> <CreateClassroom /> </ProtectedRoute>}/>
         <Route path="/student/classrooms/join" element={<ProtectedRoute role="student"><JoinClassroom /></ProtectedRoute>}/>
         <Route path="/teacher/classrooms/:id" element={<ProtectedRoute role="teacher"><TeacherClassroomDetails /></ProtectedRoute>}/>
+        <Route path="/teacher/classrooms/:id/settings" element={<ProtectedRoute role="teacher"><ClassroomSettings /></ProtectedRoute>}/>
         <Route path="/teacher/classrooms/:id/students" element={<TeacherStudentOverview />}/>
         <Route path="/student/choose-starter" element={<ProtectedRoute role="student"><ChooseStarterPet /></ProtectedRoute>}/>
         <Route path="/student/pet" element={<ProtectedRoute role="student"><StudentPet /></ProtectedRoute>}/>

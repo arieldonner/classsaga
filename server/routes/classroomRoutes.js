@@ -78,6 +78,59 @@ router.patch("/:id/join-code", protect, async (req, res) => {
     }
 });
 
+// Block a student: removes them from the roster and bars them from rejoining
+router.post("/:id/students/:studentId/block", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can block students." });
+        }
+
+        const classroom = await Classroom.findOneAndUpdate(
+            { _id: req.params.id, teacher: req.user._id },
+            {
+                $pull: { students: req.params.studentId },
+                $addToSet: { blockedStudents: req.params.studentId },
+            },
+            { new: true }
+        ).populate("students", "name username points")
+            .populate("blockedStudents", "name username")
+            .populate("teacher", "name");
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        res.json(classroom);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to block student." });
+    }
+});
+
+// Unblock: lifts the bar, but does not re-enrol them
+router.delete("/:id/blocked/:studentId", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can unblock students." });
+        }
+
+        const classroom = await Classroom.findOneAndUpdate(
+            { _id: req.params.id, teacher: req.user._id },
+            { $pull: { blockedStudents: req.params.studentId } },
+            { new: true }
+        ).populate("students", "name username points")
+            .populate("blockedStudents", "name username")
+            .populate("teacher", "name");
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        res.json(classroom);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to unblock student." });
+    }
+});
+
 router.post("/join", protect, async (req, res) => {
     try {
         if (req.user.role !== "student") {
@@ -95,6 +148,14 @@ router.post("/join", protect, async (req, res) => {
         });
 
         if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        const isBlocked = classroom.blockedStudents.some(
+            (id) => id.toString() === req.user._id.toString()
+        );
+
+        if (isBlocked) {
             return res.status(404).json({ message: "Classroom not found." });
         }
 
@@ -142,6 +203,7 @@ router.get("/:id", protect, async (req, res) => {
     try {
         const classroom = await Classroom.findById(req.params.id)
             .populate("students", "name username points")
+            .populate("blockedStudents", "name username")
             .populate("teacher", "name");
 
         if (!classroom) {
