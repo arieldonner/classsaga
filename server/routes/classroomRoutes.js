@@ -152,6 +152,10 @@ router.post("/join", protect, async (req, res) => {
             return res.status(404).json({ message: "Classroom not found." });
         }
 
+        if (classroom.isArchived) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
         const isBlocked = classroom.blockedStudents.some(
             (id) => id.toString() === req.user._id.toString()
         );
@@ -189,6 +193,7 @@ router.get("/student-classrooms", protect, async (req, res) => {
 
         const classrooms = await Classroom.find({
             students: req.user._id,
+            isArchived: { $ne: true },
         })
             .populate("teacher", "name")
             .sort({ createdAt: -1 });
@@ -200,6 +205,23 @@ router.get("/student-classrooms", protect, async (req, res) => {
 });
 
 // Get single classroom (teacher)
+router.get("/archived", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view archived classrooms." });
+        }
+
+        const classrooms = await Classroom.find({
+            teacher: req.user._id,
+            isArchived: true,
+        }).sort({ updatedAt: -1 });
+
+        res.json(classrooms);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch archived classrooms." });
+    }
+});
+
 router.get("/:id", protect, async (req, res) => {
     try {
         const classroom = await Classroom.findById(req.params.id)
@@ -223,6 +245,28 @@ router.get("/:id", protect, async (req, res) => {
 });
 
 // Archive a classroom (teacher)
+router.patch("/:id/unarchive", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can restore classrooms." });
+        }
+
+        const classroom = await Classroom.findOneAndUpdate(
+            { _id: req.params.id, teacher: req.user._id },
+            { isArchived: false },
+            { new: true }
+        );
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        res.json(classroom);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to restore classroom." });
+    }
+});
+
 router.patch("/:id/archive", protect, async (req, res) => {
     try {
         if (req.user.role !== "teacher") {
