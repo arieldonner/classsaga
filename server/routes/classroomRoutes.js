@@ -3,6 +3,7 @@ const Classroom = require("../models/Classroom");
 const Pet = require("../models/Pet");
 const { generateUniqueJoinCode } = require("../utils/generateJoinCode");
 const { protect } = require("../middleware/authMiddleware");
+const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
 
 const router = express.Router();
 
@@ -273,6 +274,49 @@ router.put("/:id", protect, async (req, res) => {
     }
 });
 
+// One student's detail: their pets and derived level
+router.get("/:id/students/:studentId", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view student details." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+            students: req.params.studentId,
+        }).populate({ path: "students", select: "name username points" });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Student not found in this classroom." });
+        }
+
+        const student = classroom.students.find(
+            (s) => s._id.toString() === req.params.studentId
+        );
+
+        const pets = await Pet.find({ student: req.params.studentId })
+            .populate("renameLockedBy", "name")
+            .sort({ createdAt: 1 });
+
+        const totalXp = pets.reduce((sum, pet) => sum + petLifetimeXp(pet), 0);
+
+        res.json({
+            classroom: { _id: classroom._id, name: classroom.name },
+            student: {
+                _id: student._id,
+                name: student.name,
+                username: student.username,
+                points: student.points,
+            },
+            studentLevel: levelFromTotalXp(totalXp),
+            pets,
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch student." });
+    }
+});
+
 router.get("/:id/students-overview", protect, async (req, res) => {
     try {
         if (req.user.role !== "teacher") {
@@ -292,9 +336,20 @@ router.get("/:id/students-overview", protect, async (req, res) => {
         // Get pets for these students
         const studentIds = classroom.students.map((s) => s._id);
 
-        const pets = await Pet.find({
-            student: { $in: studentIds },
-            isActive: true,
+        // Every pet for these students, in one query: the active ones for the
+        // care columns, all of them for the student level.
+        const allPets = await Pet.find(
+            { student: { $in: studentIds } },
+            { student: 1, name: 1, level: 1, experience: 1, hunger: 1, happiness: 1, cleanliness: 1, isActive: 1, updatedAt: 1 }
+        ).lean();
+
+        const pets = allPets.filter((p) => p.isActive);
+
+        const xpByStudent = new Map();
+
+        allPets.forEach((pet) => {
+            const key = pet.student.toString();
+            xpByStudent.set(key, (xpByStudent.get(key) || 0) + petLifetimeXp(pet));
         });
 
         // Map pets to students
@@ -306,6 +361,7 @@ router.get("/:id/students-overview", protect, async (req, res) => {
                 name: student.name,
                 username: student.username,
                 points: student.points,
+                studentLevel: levelFromTotalXp(xpByStudent.get(student._id.toString()) || 0),
                 pet: pet
                     ? {
                             name: pet.name,

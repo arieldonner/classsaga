@@ -72,10 +72,23 @@ const petSchema = new mongoose.Schema(
             min: 0,
         },
 
+        renameLocked: {
+            type: Boolean,
+            default: false,
+        },
+        renameLockedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
+        renameLockedAt: {
+            type: Date,
+            default: null,
+        },
         activityLog: [
             {
                 text: { type: String, required: true },
-                type: { type: String, enum: ["reward", "cost", "neutral"], default: "neutral" },
+                type: { type: String, enum: ["reward", "cost", "neutral", "notice"], default: "neutral" },
                 at: { type: Date, default: Date.now },
             },
         ],

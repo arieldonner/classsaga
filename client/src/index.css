@@ -302,9 +302,10 @@ a.text-decoration-none.card:hover {
   color: var(--color-green);
 }
 
-.activity-cost i,
-.activity-cost .activity-text {
-  color: var(--color-amber);
+/* spending is a trade, not a loss: neutral text with a muted icon */
+.activity-cost i {
+  color: var(--color-text);
+  opacity: .45;
 }
 
 .activity-neutral i {
@@ -384,4 +385,30 @@ a.text-decoration-none.card:hover {
   font-size: .8rem;
   color: var(--color-text);
   opacity: .55;
+}
+
+.activity-notice i,
+.activity-notice .activity-text {
+  color: var(--color-amber);
+}
+
+.activity-notice .activity-text {
+  font-weight: 600;
+}
+
+.student-link {
+  color: var(--color-green);
+  text-decoration: none;
+}
+
+.student-link-chevron {
+  font-size: .7rem;
+  margin-left: .3rem;
+  opacity: .6;
+}
+
+.student-link:hover,
+.student-link:focus-visible {
+  color: var(--color-green);
+  text-decoration: underline;
 }

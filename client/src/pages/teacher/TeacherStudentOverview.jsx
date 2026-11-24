@@ -35,6 +35,7 @@ export default function TeacherStudentOverview() {
     .filter(s => s.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
         if (sortBy === "points") return b.points - a.points;
+        if (sortBy === "studentLevel") return (b.studentLevel?.level ?? 0) - (a.studentLevel?.level ?? 0);
         if (sortBy === "level") return (b.pet?.level ?? 0) - (a.pet?.level ?? 0);
         if (sortBy === "lastActive") return new Date(b.pet?.updatedAt ?? 0) - new Date(a.pet?.updatedAt ?? 0);
         return a.name.localeCompare(b.name);
@@ -66,7 +67,8 @@ export default function TeacherStudentOverview() {
                 >
                     <option value="name">Sort: Name</option>
                     <option value="points">Sort: Points</option>
-                    <option value="level">Sort: Level</option>
+                    <option value="studentLevel">Sort: Student Level</option>
+                    <option value="level">Sort: Pet Level</option>
                     <option value="lastActive">Sort: Last Active</option>
                 </select>
             </div>
@@ -82,8 +84,9 @@ export default function TeacherStudentOverview() {
                             <tr>
                                 <th style={{ width: "250px" }}>Name</th>
                                 <th>Points</th>
+                                <th>Student Level</th>
                                 <th>Pet</th>
-                                <th>Level</th>
+                                <th>Pet Level</th>
                                 <th>Hunger</th>
                                 <th>Happiness</th>
                                 <th>Cleanliness</th>
@@ -94,11 +97,18 @@ export default function TeacherStudentOverview() {
                             {displayedStudents.map((s) => (
                                 <tr key={s._id}>
                                     <td>
-                                        {s.name}
+                                        <Link
+                                            to={`/teacher/classrooms/${id}/students/${s._id}`}
+                                            className="fw-semibold student-link"
+                                        >
+                                            {s.name}
+                                            <i className="bi bi-chevron-right student-link-chevron" />
+                                        </Link>
                                         <br />
                                         <small className="text-muted">{s.username}</small>
                                     </td>
                                     <td>{s.points}</td>
+                                    <td>{s.studentLevel?.level ?? "-"}</td>
                                     <td>{s.pet?.name || "No pet"}</td>
                                     <td>{s.pet?.level ?? "-"}</td>
                                     <td>

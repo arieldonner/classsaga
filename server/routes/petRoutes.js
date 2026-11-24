@@ -11,6 +11,7 @@ const logActivity = require("../utils/logActivity");
 const getTodayDateKey = require("../utils/getTodayDateKey");
 const { validatePetName } = require("../utils/validatePetName");
 const getStudentLevel = require("../utils/getStudentLevel");
+const teacherOwnsStudent = require("../utils/teacherOwnsStudent");
 
 const CARE_XP = 5;
 
@@ -518,6 +519,15 @@ router.patch("/:id/rename", protect, async (req, res) => {
             return res.status(400).json({ message: nameError, field: "name" });
         }
 
+        const existing = await Pet.findOne({ _id: req.params.id, student: req.user._id });
+
+        if (existing?.renameLocked) {
+            return res.status(403).json({
+                message: "Your teacher has locked this pet's name.",
+                field: "name",
+            });
+        }
+
         if (!name?.trim()) {
             return res.status(400).json({ message: "Name is required." });
         }
@@ -546,5 +556,85 @@ router.patch("/:id/rename", protect, async (req, res) => {
     }
 });
 
+
+// --- teacher actions on a student's pet ---
+
+// Rename on a student's behalf
+router.patch("/:petId/teacher-rename", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can rename a student's pet." });
+        }
+
+        const { name } = req.body;
+
+        const nameError = validatePetName(name);
+        if (nameError) {
+            return res.status(400).json({ message: nameError, field: "name" });
+        }
+
+        const pet = await Pet.findById(req.params.petId);
+
+        if (!pet) {
+            return res.status(404).json({ message: "Pet not found." });
+        }
+
+        const classroom = await teacherOwnsStudent(req.user._id, pet.student);
+
+        if (!classroom) {
+            return res.status(403).json({ message: "This student is not in your classroom." });
+        }
+
+        pet.name = name.trim();
+        logActivity(pet, `Your teacher renamed your pet to ${pet.name}`, "notice");
+        await pet.save();
+
+        res.json(pet);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to rename pet." });
+    }
+});
+
+// Lock or unlock renaming for a student
+router.patch("/:petId/rename-lock", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can lock pet names." });
+        }
+
+        const locked = Boolean(req.body.locked);
+
+        const pet = await Pet.findById(req.params.petId);
+
+        if (!pet) {
+            return res.status(404).json({ message: "Pet not found." });
+        }
+
+        const classroom = await teacherOwnsStudent(req.user._id, pet.student);
+
+        if (!classroom) {
+            return res.status(403).json({ message: "This student is not in your classroom." });
+        }
+
+        pet.renameLocked = locked;
+        pet.renameLockedBy = locked ? req.user._id : null;
+        pet.renameLockedAt = locked ? new Date() : null;
+
+        logActivity(
+            pet,
+            locked
+                ? "Your teacher locked this pet's name"
+                : "Your teacher unlocked this pet's name",
+            "notice"
+        );
+
+        await pet.save();
+        await pet.populate("renameLockedBy", "name");
+
+        res.json(pet);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to update name lock." });
+    }
+});
 
 module.exports = router;
