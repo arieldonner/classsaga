@@ -216,6 +216,14 @@ export default function TeacherClassroomDetails() {
                             <i className="bi bi-gear me-1" />
                             Settings
                         </Link>
+
+                        <Link
+                            to={`/teacher/classrooms/${id}/insights`}
+                            className="btn btn-sm btn-outline-secondary"
+                        >
+                            <i className="bi bi-bar-chart me-1" />
+                            Insights
+                        </Link>
                     </div>
                 </div>
 

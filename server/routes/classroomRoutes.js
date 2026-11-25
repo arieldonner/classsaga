@@ -1,6 +1,7 @@
 const express = require("express");
 const Classroom = require("../models/Classroom");
 const Pet = require("../models/Pet");
+const PointTransaction = require("../models/PointTransaction");
 const { generateUniqueJoinCode } = require("../utils/generateJoinCode");
 const { protect } = require("../middleware/authMiddleware");
 const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
@@ -361,6 +362,162 @@ router.get("/:id/students/:studentId", protect, async (req, res) => {
     }
 });
 
+// The awards behind one reason. Unlike the aggregate view this names
+// students, so it is only loaded when a teacher asks for it.
+router.get("/:id/insights/awards", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view insights." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        const days = Math.min(Number(req.query.days) || 30, 180);
+        const since = new Date(Date.now() - days * 86400000);
+
+        const query = {
+            classroom: classroom._id,
+            amount: { $gt: 0 },
+            createdAt: { $gte: since },
+        };
+
+        if (req.query.reason) query.reason = req.query.reason;
+
+        const limit = Math.min(Number(req.query.limit) || 50, 200);
+        const skip = Math.max(Number(req.query.skip) || 0, 0);
+
+        const [awards, total] = await Promise.all([
+            PointTransaction.find(query)
+                .populate("student", "name username")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            PointTransaction.countDocuments(query),
+        ]);
+
+        res.json({
+            total,
+            skip,
+            limit,
+            awards: awards.map((a) => ({
+                _id: a._id,
+                amount: a.amount,
+                reason: a.reason,
+                createdAt: a.createdAt,
+                student: a.student ? { name: a.student.name, username: a.student.username } : null,
+            })),
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch awards." });
+    }
+});
+
+// Aggregate insights for a classroom. Deliberately contains no student names:
+// this view is safe to show on a projector.
+router.get("/:id/insights", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view insights." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        const days = Math.min(Number(req.query.days) || 30, 180);
+        const since = new Date(Date.now() - days * 86400000);
+
+        const match = {
+            classroom: classroom._id,
+            amount: { $gt: 0 },
+            createdAt: { $gte: since },
+        };
+
+        const [byReason, byWeek, totals] = await Promise.all([
+            PointTransaction.aggregate([
+                { $match: match },
+                {
+                    $group: {
+                        _id: "$reason",
+                        count: { $sum: 1 },
+                        points: { $sum: "$amount" },
+                    },
+                },
+                { $sort: { count: -1 } },
+            ]),
+            PointTransaction.aggregate([
+                { $match: match },
+                {
+                    $group: {
+                        _id: {
+                            $dateTrunc: { date: "$createdAt", unit: "week", startOfWeek: "monday" },
+                        },
+                        count: { $sum: 1 },
+                        points: { $sum: "$amount" },
+                    },
+                },
+                { $sort: { _id: 1 } },
+            ]),
+            PointTransaction.aggregate([
+                { $match: match },
+                {
+                    $group: {
+                        _id: null,
+                        count: { $sum: 1 },
+                        points: { $sum: "$amount" },
+                        students: { $addToSet: "$student" },
+                    },
+                },
+            ]),
+        ]);
+
+        const summary = totals[0] || { count: 0, points: 0, students: [] };
+
+        // Awards may belong to students who have since left the classroom, so
+        // only count those still on the roster against the roster total.
+        const currentStudents = new Set(classroom.students.map((id) => id.toString()));
+
+        const recognisedCurrent = summary.students.filter((id) =>
+            currentStudents.has(id.toString())
+        ).length;
+
+        res.json({
+            classroom: { _id: classroom._id, name: classroom.name },
+            days,
+            summary: {
+                awards: summary.count,
+                points: summary.points,
+                studentsRecognised: recognisedCurrent,
+                studentsTotal: classroom.students.length,
+            },
+            byReason: byReason.map((r) => ({
+                reason: r._id || "No reason given",
+                count: r.count,
+                points: r.points,
+            })),
+            byWeek: byWeek.map((w) => ({
+                weekStart: w._id,
+                count: w.count,
+                points: w.points,
+            })),
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch insights." });
+    }
+});
+
 router.get("/:id/students-overview", protect, async (req, res) => {
     try {
         if (req.user.role !== "teacher") {
@@ -382,6 +539,23 @@ router.get("/:id/students-overview", protect, async (req, res) => {
 
         // Every pet for these students, in one query: the active ones for the
         // care columns, all of them for the student level.
+        // Most recent teacher award per student in this classroom, so the
+        // overview can show who has not been recognised lately.
+        const lastAwards = await PointTransaction.aggregate([
+            {
+                $match: {
+                    student: { $in: studentIds },
+                    classroom: classroom._id,
+                    amount: { $gt: 0 },
+                },
+            },
+            { $group: { _id: "$student", lastAt: { $max: "$createdAt" } } },
+        ]);
+
+        const lastAwardByStudent = new Map(
+            lastAwards.map((row) => [row._id.toString(), row.lastAt])
+        );
+
         const allPets = await Pet.find(
             { student: { $in: studentIds } },
             { student: 1, name: 1, level: 1, experience: 1, hunger: 1, happiness: 1, cleanliness: 1, isActive: 1, updatedAt: 1 }
@@ -406,6 +580,7 @@ router.get("/:id/students-overview", protect, async (req, res) => {
                 username: student.username,
                 points: student.points,
                 studentLevel: levelFromTotalXp(xpByStudent.get(student._id.toString()) || 0),
+                lastRecognisedAt: lastAwardByStudent.get(student._id.toString()) || null,
                 pet: pet
                     ? {
                             name: pet.name,
