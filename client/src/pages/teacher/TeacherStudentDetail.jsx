@@ -63,6 +63,16 @@ export default function TeacherStudentDetail() {
         return () => clearTimeout(timer);
     }, [id, studentId, query, from, to]);
 
+    // Neither the text nor the date inputs offer a reliable native clear, so
+    // the card provides one rather than making a teacher empty three fields.
+    const hasFilters = Boolean(query.trim() || from || to);
+
+    const clearFilters = () => {
+        setQuery("");
+        setFrom("");
+        setTo("");
+    };
+
     const startRename = (pet) => {
         setEditingPetId(pet._id);
         setNameInput(pet.name);
@@ -214,12 +224,24 @@ export default function TeacherStudentDetail() {
             )}
 
             <div className="card shadow-sm p-4 mt-4">
-                <h5 className="mb-3">
-                    Points in {classroom.name}
+                <h5 className="mb-3 d-flex align-items-center gap-2">
+                    <span>Points in {classroom.name}</span>
+
                     {historyTotal > 0 && (
-                        <small className="text-muted fw-normal ms-2">
+                        <small className="text-muted fw-normal">
                             showing {history.length} of {historyTotal}
                         </small>
+                    )}
+
+                    {hasFilters && (
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-link text-decoration-none p-0 ms-auto"
+                            onClick={clearFilters}
+                        >
+                            <i className="bi bi-x-circle me-1" aria-hidden="true" />
+                            Clear filters
+                        </button>
                     )}
                 </h5>
 
@@ -229,29 +251,40 @@ export default function TeacherStudentDetail() {
                             type="text"
                             className="form-control form-control-sm"
                             placeholder="Search reasons..."
+                            aria-label="Search award reasons"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                         />
                     </div>
 
+                    {/* A date input ignores placeholder, so the range needs
+                        visible labels or neither end is identifiable. */}
                     <div className="col-md-3">
-                        <input
-                            type="date"
-                            className="form-control form-control-sm"
-                            value={from}
-                            max={to || undefined}
-                            onChange={(e) => setFrom(e.target.value)}
-                        />
+                        <div className="input-group input-group-sm">
+                            <span className="input-group-text" id="history-from">From</span>
+                            <input
+                                type="date"
+                                className="form-control"
+                                aria-labelledby="history-from"
+                                value={from}
+                                max={to || undefined}
+                                onChange={(e) => setFrom(e.target.value)}
+                            />
+                        </div>
                     </div>
 
                     <div className="col-md-3">
-                        <input
-                            type="date"
-                            className="form-control form-control-sm"
-                            value={to}
-                            min={from || undefined}
-                            onChange={(e) => setTo(e.target.value)}
-                        />
+                        <div className="input-group input-group-sm">
+                            <span className="input-group-text" id="history-to">To</span>
+                            <input
+                                type="date"
+                                className="form-control"
+                                aria-labelledby="history-to"
+                                value={to}
+                                min={from || undefined}
+                                onChange={(e) => setTo(e.target.value)}
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -259,7 +292,7 @@ export default function TeacherStudentDetail() {
                     <p className="text-muted mb-0">
                         {loadingHistory
                             ? "Loading..."
-                            : query || from || to
+                            : hasFilters
                             ? "No awards match those filters."
                             : "No points awarded to this student in this classroom yet."}
                     </p>
