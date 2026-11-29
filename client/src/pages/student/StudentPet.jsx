@@ -22,7 +22,8 @@ const withRoam = (offset, roamX) => {
 const SLOT_ORDER = ["background", "headTop", "headSide", "eyes"];
 const LOG_ICONS = {
     reward: "bi-arrow-up-circle-fill",
-    cost: "bi-dash-circle-fill",
+    cost: "bi-bag-fill",
+    notice: "bi-exclamation-circle-fill",
     neutral: "bi-dot",
 };
 
@@ -712,14 +713,16 @@ export default function StudentPet() {
                                         ) : (
                                             <div className="d-flex align-items-center gap-2 mb-1">
                                                 <h3 className="mb-0">{pet.name}</h3>
-                                               <button
-                                                    className="btn btn-sm"
-                                                    onClick={() => { setNameInput(pet.name); setIsEditingName(true); }}
-                                                    title="Rename pet"
-                                                    style={{ color: "var(--color-border)", background: "none", border: "none", padding: "0 4px" }}
-                                                >
-                                                    <i className="bi bi-pencil-fill" style={{ fontSize: "0.8rem" }}></i>
-                                                </button>
+                                                {!pet.renameLocked && (
+                                                    <button
+                                                        className="btn btn-sm"
+                                                        onClick={() => { setNameInput(pet.name); setIsEditingName(true); }}
+                                                        title="Rename pet"
+                                                        style={{ color: "var(--color-border)", background: "none", border: "none", padding: "0 4px" }}
+                                                    >
+                                                        <i className="bi bi-pencil-fill" style={{ fontSize: "0.8rem" }}></i>
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
                                         <p className="text-muted mb-1">Species: {pet.species}</p>

@@ -1,8 +1,11 @@
 const express = require("express");
 const Classroom = require("../models/Classroom");
 const Pet = require("../models/Pet");
-const generateJoinCode = require("../utils/generateJoinCode");
+const PointTransaction = require("../models/PointTransaction");
+const { generateUniqueJoinCode } = require("../utils/generateJoinCode");
 const { protect } = require("../middleware/authMiddleware");
+const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
+const { startOfDay, endOfDay } = require("../utils/dayRange");
 
 const router = express.Router();
 
@@ -19,13 +22,7 @@ router.post("/", protect, async (req, res) => {
             return res.status(400).json({ message: "Classroom name is required." });
         }
 
-        let joinCode;
-        let existingClassroom;
-
-        do {
-            joinCode = generateJoinCode();
-            existingClassroom = await Classroom.findOne({ joinCode });
-        } while (existingClassroom);
+        const joinCode = await generateUniqueJoinCode(Classroom);
 
         const classroom = await Classroom.create({
             name,
@@ -59,6 +56,84 @@ router.get("/my-classrooms", protect, async (req, res) => {
 });
 
 // Student joins a classroom by join code
+// Regenerate a classroom's join code
+router.patch("/:id/join-code", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can change join codes." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        classroom.joinCode = await generateUniqueJoinCode(Classroom);
+        await classroom.save();
+
+        res.json({ joinCode: classroom.joinCode });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to regenerate join code." });
+    }
+});
+
+// Block a student: removes them from the roster and bars them from rejoining
+router.post("/:id/students/:studentId/block", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can block students." });
+        }
+
+        const classroom = await Classroom.findOneAndUpdate(
+            { _id: req.params.id, teacher: req.user._id },
+            {
+                $pull: { students: req.params.studentId },
+                $addToSet: { blockedStudents: req.params.studentId },
+            },
+            { new: true }
+        ).populate("students", "name username points")
+            .populate("blockedStudents", "name username")
+            .populate("teacher", "name");
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        res.json(classroom);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to block student." });
+    }
+});
+
+// Unblock: lifts the bar, but does not re-enrol them
+router.delete("/:id/blocked/:studentId", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can unblock students." });
+        }
+
+        const classroom = await Classroom.findOneAndUpdate(
+            { _id: req.params.id, teacher: req.user._id },
+            { $pull: { blockedStudents: req.params.studentId } },
+            { new: true }
+        ).populate("students", "name username points")
+            .populate("blockedStudents", "name username")
+            .populate("teacher", "name");
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        res.json(classroom);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to unblock student." });
+    }
+});
+
 router.post("/join", protect, async (req, res) => {
     try {
         if (req.user.role !== "student") {
@@ -76,6 +151,18 @@ router.post("/join", protect, async (req, res) => {
         });
 
         if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        if (classroom.isArchived) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        const isBlocked = classroom.blockedStudents.some(
+            (id) => id.toString() === req.user._id.toString()
+        );
+
+        if (isBlocked) {
             return res.status(404).json({ message: "Classroom not found." });
         }
 
@@ -108,6 +195,7 @@ router.get("/student-classrooms", protect, async (req, res) => {
 
         const classrooms = await Classroom.find({
             students: req.user._id,
+            isArchived: { $ne: true },
         })
             .populate("teacher", "name")
             .sort({ createdAt: -1 });
@@ -119,10 +207,28 @@ router.get("/student-classrooms", protect, async (req, res) => {
 });
 
 // Get single classroom (teacher)
+router.get("/archived", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view archived classrooms." });
+        }
+
+        const classrooms = await Classroom.find({
+            teacher: req.user._id,
+            isArchived: true,
+        }).sort({ updatedAt: -1 });
+
+        res.json(classrooms);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch archived classrooms." });
+    }
+});
+
 router.get("/:id", protect, async (req, res) => {
     try {
         const classroom = await Classroom.findById(req.params.id)
             .populate("students", "name username points")
+            .populate("blockedStudents", "name username")
             .populate("teacher", "name");
 
         if (!classroom) {
@@ -141,6 +247,28 @@ router.get("/:id", protect, async (req, res) => {
 });
 
 // Archive a classroom (teacher)
+router.patch("/:id/unarchive", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can restore classrooms." });
+        }
+
+        const classroom = await Classroom.findOneAndUpdate(
+            { _id: req.params.id, teacher: req.user._id },
+            { isArchived: false },
+            { new: true }
+        );
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        res.json(classroom);
+    } catch (err) {
+        res.status(500).json({ message: "Failed to restore classroom." });
+    }
+});
+
 router.patch("/:id/archive", protect, async (req, res) => {
     try {
         if (req.user.role !== "teacher") {
@@ -182,9 +310,277 @@ router.put("/:id", protect, async (req, res) => {
 
         await classroom.save();
 
+        // match the shape of GET /:id, which the client replaces wholesale
+        await classroom.populate("students", "name username points");
+        await classroom.populate("teacher", "name");
+
         res.json(classroom);
     } catch (err) {
         res.status(500).json({ message: "Failed to update classroom." });
+    }
+});
+
+// Point history for one student in one classroom, filterable and paged.
+// Scoped to this classroom: a teacher should not see what a colleague
+// awarded in a different class.
+router.get("/:id/students/:studentId/history", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view student history." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+            students: req.params.studentId,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Student not found in this classroom." });
+        }
+
+        const query = {
+            student: req.params.studentId,
+            classroom: classroom._id,
+        };
+
+        if (req.query.q) {
+            // escape so a stray ( or * cannot break or stall the query
+            const safe = String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            query.reason = new RegExp(safe, "i");
+        }
+
+        // Both bounds resolve in the app timezone, so "to the 28th" covers the
+        // whole of the 28th as the teacher sees it, not a UTC-shifted window.
+        const from = req.query.from ? startOfDay(String(req.query.from)) : null;
+        const to = req.query.to ? endOfDay(String(req.query.to)) : null;
+
+        if (from || to) {
+            query.createdAt = {};
+            if (from) query.createdAt.$gte = from;
+            if (to) query.createdAt.$lte = to;
+        }
+
+        const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 200);
+        const skip = Math.max(Number(req.query.skip) || 0, 0);
+
+        const [items, total] = await Promise.all([
+            PointTransaction.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            PointTransaction.countDocuments(query),
+        ]);
+
+        res.json({
+            total,
+            skip,
+            limit,
+            items: items.map((t) => ({
+                _id: t._id,
+                amount: t.amount,
+                reason: t.reason,
+                createdAt: t.createdAt,
+            })),
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch student history." });
+    }
+});
+
+// One student's detail: their pets and derived level
+router.get("/:id/students/:studentId", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view student details." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+            students: req.params.studentId,
+        }).populate({ path: "students", select: "name username points" });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Student not found in this classroom." });
+        }
+
+        const student = classroom.students.find(
+            (s) => s._id.toString() === req.params.studentId
+        );
+
+        const pets = await Pet.find({ student: req.params.studentId })
+            .populate("renameLockedBy", "name")
+            .sort({ createdAt: 1 });
+
+        const totalXp = pets.reduce((sum, pet) => sum + petLifetimeXp(pet), 0);
+
+        res.json({
+            classroom: { _id: classroom._id, name: classroom.name },
+            student: {
+                _id: student._id,
+                name: student.name,
+                username: student.username,
+                points: student.points,
+            },
+            studentLevel: levelFromTotalXp(totalXp),
+            pets,
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch student." });
+    }
+});
+
+// The awards behind one reason. Unlike the aggregate view this names
+// students, so it is only loaded when a teacher asks for it.
+router.get("/:id/insights/awards", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view insights." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        const days = Math.min(Number(req.query.days) || 30, 180);
+        const since = new Date(Date.now() - days * 86400000);
+
+        const query = {
+            classroom: classroom._id,
+            amount: { $gt: 0 },
+            createdAt: { $gte: since },
+        };
+
+        if (req.query.reason) query.reason = req.query.reason;
+
+        const limit = Math.min(Number(req.query.limit) || 50, 200);
+        const skip = Math.max(Number(req.query.skip) || 0, 0);
+
+        const [awards, total] = await Promise.all([
+            PointTransaction.find(query)
+                .populate("student", "name username")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            PointTransaction.countDocuments(query),
+        ]);
+
+        res.json({
+            total,
+            skip,
+            limit,
+            awards: awards.map((a) => ({
+                _id: a._id,
+                amount: a.amount,
+                reason: a.reason,
+                createdAt: a.createdAt,
+                student: a.student ? { name: a.student.name, username: a.student.username } : null,
+            })),
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch awards." });
+    }
+});
+
+// Aggregate insights for a classroom. Deliberately contains no student names:
+// this view is safe to show on a projector.
+router.get("/:id/insights", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view insights." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Classroom not found." });
+        }
+
+        const days = Math.min(Number(req.query.days) || 30, 180);
+        const since = new Date(Date.now() - days * 86400000);
+
+        const match = {
+            classroom: classroom._id,
+            amount: { $gt: 0 },
+            createdAt: { $gte: since },
+        };
+
+        const [byReason, byWeek, totals] = await Promise.all([
+            PointTransaction.aggregate([
+                { $match: match },
+                {
+                    $group: {
+                        _id: "$reason",
+                        count: { $sum: 1 },
+                        points: { $sum: "$amount" },
+                    },
+                },
+                { $sort: { count: -1 } },
+            ]),
+            PointTransaction.aggregate([
+                { $match: match },
+                {
+                    $group: {
+                        _id: {
+                            $dateTrunc: { date: "$createdAt", unit: "week", startOfWeek: "monday" },
+                        },
+                        count: { $sum: 1 },
+                        points: { $sum: "$amount" },
+                    },
+                },
+                { $sort: { _id: 1 } },
+            ]),
+            PointTransaction.aggregate([
+                { $match: match },
+                {
+                    $group: {
+                        _id: null,
+                        count: { $sum: 1 },
+                        points: { $sum: "$amount" },
+                        students: { $addToSet: "$student" },
+                    },
+                },
+            ]),
+        ]);
+
+        const summary = totals[0] || { count: 0, points: 0, students: [] };
+
+        // Awards may belong to students who have since left the classroom, so
+        // only count those still on the roster against the roster total.
+        const currentStudents = new Set(classroom.students.map((id) => id.toString()));
+
+        const recognisedCurrent = summary.students.filter((id) =>
+            currentStudents.has(id.toString())
+        ).length;
+
+        res.json({
+            classroom: { _id: classroom._id, name: classroom.name },
+            days,
+            summary: {
+                awards: summary.count,
+                points: summary.points,
+                studentsRecognised: recognisedCurrent,
+                studentsTotal: classroom.students.length,
+            },
+            byReason: byReason.map((r) => ({
+                reason: r._id || "No reason given",
+                count: r.count,
+                points: r.points,
+            })),
+            byWeek: byWeek.map((w) => ({
+                weekStart: w._id,
+                count: w.count,
+                points: w.points,
+            })),
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch insights." });
     }
 });
 
@@ -207,9 +603,37 @@ router.get("/:id/students-overview", protect, async (req, res) => {
         // Get pets for these students
         const studentIds = classroom.students.map((s) => s._id);
 
-        const pets = await Pet.find({
-            student: { $in: studentIds },
-            isActive: true,
+        // Every pet for these students, in one query: the active ones for the
+        // care columns, all of them for the student level.
+        // Most recent teacher award per student in this classroom, so the
+        // overview can show who has not been recognised lately.
+        const lastAwards = await PointTransaction.aggregate([
+            {
+                $match: {
+                    student: { $in: studentIds },
+                    classroom: classroom._id,
+                    amount: { $gt: 0 },
+                },
+            },
+            { $group: { _id: "$student", lastAt: { $max: "$createdAt" } } },
+        ]);
+
+        const lastAwardByStudent = new Map(
+            lastAwards.map((row) => [row._id.toString(), row.lastAt])
+        );
+
+        const allPets = await Pet.find(
+            { student: { $in: studentIds } },
+            { student: 1, name: 1, level: 1, experience: 1, hunger: 1, happiness: 1, cleanliness: 1, isActive: 1, updatedAt: 1 }
+        ).lean();
+
+        const pets = allPets.filter((p) => p.isActive);
+
+        const xpByStudent = new Map();
+
+        allPets.forEach((pet) => {
+            const key = pet.student.toString();
+            xpByStudent.set(key, (xpByStudent.get(key) || 0) + petLifetimeXp(pet));
         });
 
         // Map pets to students
@@ -221,6 +645,8 @@ router.get("/:id/students-overview", protect, async (req, res) => {
                 name: student.name,
                 username: student.username,
                 points: student.points,
+                studentLevel: levelFromTotalXp(xpByStudent.get(student._id.toString()) || 0),
+                lastRecognisedAt: lastAwardByStudent.get(student._id.toString()) || null,
                 pet: pet
                     ? {
                             name: pet.name,
@@ -251,7 +677,8 @@ router.delete("/:id/students/:studentId", protect, async (req, res) => {
             { _id: req.params.id, teacher: req.user._id },
             { $pull: { students: req.params.studentId } },
             { new: true }
-        ).populate("students", "name username points");
+        ).populate("students", "name username points")
+            .populate("teacher", "name");
 
         if (!classroom) {
             return res.status(404).json({ message: "Classroom not found." });

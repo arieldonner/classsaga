@@ -4,14 +4,21 @@ import api from "../../api/api";
 
 export default function TeacherDashboard() {
     const [classrooms, setClassrooms] = useState([]);
+    const [archived, setArchived] = useState([]);
+    const [showArchived, setShowArchived] = useState(false);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchClassrooms = async () => {
             try {
-                const res = await api.get("/api/classrooms/my-classrooms");
-                setClassrooms(res.data);
+                const [active, archivedRes] = await Promise.all([
+                    api.get("/api/classrooms/my-classrooms"),
+                    api.get("/api/classrooms/archived"),
+                ]);
+
+                setClassrooms(active.data);
+                setArchived(archivedRes.data);
             } catch (err) {
                 setError(err.response?.data?.message || "Failed to load classrooms.");
             } finally {
@@ -21,6 +28,16 @@ export default function TeacherDashboard() {
 
         fetchClassrooms();
     }, []);
+
+    const handleRestore = async (classroomId) => {
+        try {
+            const res = await api.patch(`/api/classrooms/${classroomId}/unarchive`);
+            setArchived((prev) => prev.filter((c) => c._id !== classroomId));
+            setClassrooms((prev) => [res.data, ...prev]);
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to restore classroom.");
+        }
+    };
 
     return (
         <div className="container py-4">
@@ -61,6 +78,45 @@ export default function TeacherDashboard() {
                                         Code: {classroom.joinCode}
                                     </span>
                                 </Link>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {!loading && archived.length > 0 && (
+                <div className="mt-3">
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-link text-muted px-0"
+                        onClick={() => setShowArchived((v) => !v)}
+                    >
+                        <i className={`bi ${showArchived ? "bi-chevron-down" : "bi-chevron-right"} me-1`} />
+                        Archived classrooms ({archived.length})
+                    </button>
+
+                    {showArchived && (
+                        <div className="list-group mt-2">
+                            {archived.map((classroom) => (
+                                <div
+                                    key={classroom._id}
+                                    className="list-group-item d-flex justify-content-between align-items-center"
+                                >
+                                    <div>
+                                        <div className="fw-semibold">{classroom.name}</div>
+                                        {classroom.description && (
+                                            <small className="text-muted">{classroom.description}</small>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary"
+                                        onClick={() => handleRestore(classroom._id)}
+                                    >
+                                        Restore
+                                    </button>
+                                </div>
                             ))}
                         </div>
                     )}

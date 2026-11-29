@@ -162,6 +162,31 @@ body {
   border-radius: 10px !important;
 }
 
+/* Tile links on the dashboards. Referenced by the student dashboard long
+   before it was defined, so those tiles had no hover feedback at all.
+   The !important is needed because Bootstrap's .shadow-sm sets box-shadow
+   with !important, and would otherwise win on the hover state. */
+.hover-effect {
+  transition: translate 120ms ease-out, box-shadow 120ms ease-out,
+              border-color 120ms ease-out;
+}
+
+.hover-effect:hover {
+  translate: 0 -2px;
+  border-color: var(--color-green);
+  box-shadow: 0 .5rem 1rem rgba(61, 43, 31, .15) !important;
+}
+
+.hover-effect:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.tile-icon {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
 
 .btn-primary {
   background-color: var(--color-green);
@@ -302,9 +327,10 @@ a.text-decoration-none.card:hover {
   color: var(--color-green);
 }
 
-.activity-cost i,
-.activity-cost .activity-text {
-  color: var(--color-amber);
+/* spending is a trade, not a loss: neutral text with a muted icon */
+.activity-cost i {
+  color: var(--color-text);
+  opacity: .45;
 }
 
 .activity-neutral i {
@@ -384,4 +410,30 @@ a.text-decoration-none.card:hover {
   font-size: .8rem;
   color: var(--color-text);
   opacity: .55;
+}
+
+.activity-notice i,
+.activity-notice .activity-text {
+  color: var(--color-amber);
+}
+
+.activity-notice .activity-text {
+  font-weight: 600;
+}
+
+.student-link {
+  color: var(--color-green);
+  text-decoration: none;
+}
+
+.student-link-chevron {
+  font-size: .7rem;
+  margin-left: .3rem;
+  opacity: .6;
+}
+
+.student-link:hover,
+.student-link:focus-visible {
+  color: var(--color-green);
+  text-decoration: underline;
 }

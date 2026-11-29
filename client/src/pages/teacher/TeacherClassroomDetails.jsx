@@ -16,10 +16,6 @@ export default function TeacherClassroomDetails() {
     const [awardSuccess, setAwardSuccess] = useState("");
     const [awarding, setAwarding] = useState(false);
 
-    const [editing, setEditing] = useState(false);
-    const [editName, setEditName] = useState("");
-    const [editDescription, setEditDescription] = useState("");
-    const [editError, setEditError] = useState("");
 
     const [activity, setActivity] = useState([]);
     const [loadingActivity, setLoadingActivity] = useState(true);
@@ -32,6 +28,11 @@ export default function TeacherClassroomDetails() {
         "Homework completed",
         "Class participation",
         "Helping others",
+        "Showed kindness",
+        "Great teamwork",
+        "Stayed focused",
+        "Improved on a goal",
+        "Ready to learn",
         "Test bonus",
         "Extra credit",
     ];
@@ -65,50 +66,6 @@ export default function TeacherClassroomDetails() {
     useEffect(() => {
         fetchActivity();
     }, [id]);
-
-    const startEdit = () => {
-        setEditName(classroom.name);
-        setEditDescription(classroom.description || "");
-        setEditError("");
-        setEditing(true);
-    };
-
-    const handleUpdateClassroom = async (e) => {
-        e.preventDefault();
-        setEditError("");
-
-        if (!editName.trim()) {
-            setEditError("Classroom name is required.");
-            return;
-        }
-
-        try {
-            const res = await api.put(`/api/classrooms/${id}`, {
-                name: editName.trim(),
-                description: editDescription.trim(),
-            });
-
-            setClassroom(res.data);
-            setEditing(false);
-        } catch (err) {
-            setEditError(err.response?.data?.message || "Failed to update classroom.");
-        }
-    };
-
-    const handleArchiveClassroom = async () => {
-        const confirmed = window.confirm(
-            "Archive this classroom? It will no longer appear on your active dashboard."
-        );
-
-        if (!confirmed) return;
-
-        try {
-            await api.patch(`/api/classrooms/${id}/archive`);
-            window.location.href = "/teacher";
-        } catch (err) {
-            setError(err.response?.data?.message || "Failed to archive classroom.");
-        }
-    };
 
     const handleStudentToggle = (studentId) => {
         setSelectedStudents((prev) =>
@@ -176,6 +133,24 @@ export default function TeacherClassroomDetails() {
         }
     };
 
+    const handleBlockStudent = async (studentId, studentName) => {
+        const confirmed = window.confirm(
+            `Block ${studentName} from this classroom?\n\n` +
+            "They are removed from your roster and cannot rejoin with the class code. " +
+            "Their points and pet are kept, and you can unblock them at any time."
+        );
+
+        if (!confirmed) return;
+
+        try {
+            const res = await api.post(`/api/classrooms/${id}/students/${studentId}/block`);
+            setClassroom(res.data);
+            setSelectedStudents((prev) => prev.filter((sid) => sid !== studentId));
+        } catch (err) {
+            setAwardError(err.response?.data?.message || "Failed to block student.");
+        }
+    };
+
     const handleRemoveStudent = async (studentId, studentName) => {
         if (!window.confirm(`Remove ${studentName} from this classroom?`)) return;
         try {
@@ -195,12 +170,6 @@ export default function TeacherClassroomDetails() {
         <div className="d-flex justify-content-between align-items-center mb-4">
             <h2>Classroom Details</h2>
              <div className="d-flex gap-2">
-                <Link
-                    to={`/teacher/classrooms/${id}/students`}
-                    className="btn btn-outline-primary"
-                >
-                    Student Overview
-                </Link>
                 <Link to="/teacher" className="btn btn-outline-secondary">
                 Back to Dashboard
                 </Link>
@@ -213,87 +182,68 @@ export default function TeacherClassroomDetails() {
         {!loading && !error && classroom && (
             <>
             <div className="card shadow-sm p-4 mb-4">
-                <div className="d-flex justify-content-between align-items-start">
-                    <div>
-                        <h3 className="mb-2">{classroom.name}</h3>
+                <h3 className="mb-2">{classroom.name}</h3>
 
-                        {classroom.description && (
-                            <p className="text-muted mb-3">{classroom.description}</p>
-                        )}
-
-                        <p className="mb-1">
-                            <strong>Join Code:</strong> {classroom.joinCode}
-                        </p>
-
-                        {classroom.teacher && (
-                            <p className="mb-0">
-                                <strong>Teacher:</strong> {classroom.teacher.name}
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="d-flex gap-2">
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            onClick={startEdit}
-                        >
-                            Edit
-                        </button>
-
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            onClick={handleArchiveClassroom}
-                        >
-                            Archive
-                        </button>
-                    </div>
-                </div>
-
-                {editing && (
-                    <form className="mt-4" onSubmit={handleUpdateClassroom}>
-                        <h5 className="mb-3">Edit Classroom</h5>
-
-                        {editError && (
-                            <div className="alert alert-danger">{editError}</div>
-                        )}
-
-                        <div className="mb-3">
-                            <label className="form-label">Classroom Name</label>
-                            <input
-                                type="text"
-                                className="form-control"
-                                value={editName}
-                                onChange={(e) => setEditName(e.target.value)}
-                            />
-                        </div>
-
-                        <div className="mb-3">
-                            <label className="form-label">Description</label>
-                            <textarea
-                                className="form-control"
-                                value={editDescription}
-                                onChange={(e) => setEditDescription(e.target.value)}
-                                rows={3}
-                            />
-                        </div>
-
-                        <div className="d-flex gap-2">
-                            <button type="submit" className="btn btn-primary">
-                                Save Changes
-                            </button>
-
-                            <button
-                                type="button"
-                                className="btn btn-outline-secondary"
-                                onClick={() => setEditing(false)}
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
+                {classroom.description && (
+                    <p className="text-muted mb-3">{classroom.description}</p>
                 )}
+
+                <p className="mb-1">
+                    <strong>Join Code:</strong> {classroom.joinCode}
+                </p>
+
+                {classroom.teacher && (
+                    <p className="mb-0">
+                        <strong>Teacher:</strong> {classroom.teacher.name}
+                    </p>
+                )}
+            </div>
+
+            {/* The three destinations used to be split between the page header
+                and this card's corner, which made them hard to find. */}
+            <div className="row g-4 mb-4">
+                {[
+                    {
+                        to: `/teacher/classrooms/${id}/students`,
+                        icon: "bi-people-fill",
+                        color: "var(--color-green)",
+                        title: "Student Overview",
+                        subtitle: `${classroom.students.length} ${
+                            classroom.students.length === 1 ? "student" : "students"
+                        }`,
+                    },
+                    {
+                        to: `/teacher/classrooms/${id}/insights`,
+                        icon: "bi-graph-up-arrow",
+                        color: "var(--color-amber)",
+                        title: "Insights",
+                        subtitle: "What you're rewarding, over time",
+                    },
+                    {
+                        to: `/teacher/classrooms/${id}/settings`,
+                        icon: "bi-gear-fill",
+                        color: "var(--color-text)",
+                        title: "Settings",
+                        subtitle: "Join code, blocked students, archive",
+                    },
+                ].map((tile) => (
+                    <div className="col-md-4" key={tile.to}>
+                        <Link
+                            to={tile.to}
+                            className="card shadow-sm p-4 text-decoration-none text-dark hover-effect h-100"
+                        >
+                            <div className="d-flex flex-column align-items-center text-center">
+                                <i
+                                    className={`bi ${tile.icon} tile-icon`}
+                                    style={{ color: tile.color }}
+                                    aria-hidden="true"
+                                />
+                                <h5 className="mt-2 mb-1">{tile.title}</h5>
+                                <p className="text-muted mb-0 small">{tile.subtitle}</p>
+                            </div>
+                        </Link>
+                    </div>
+                ))}
             </div>
 
             <div className="card shadow-sm p-4 mb-4">
@@ -437,14 +387,27 @@ export default function TeacherClassroomDetails() {
 
                         <div className="d-flex align-items-center gap-3">
                             {hoveredStudent === student._id && (
-                                <button
-                                    type="button"
-                                    className="btn btn-sm"
-                                    style={{ color: "#c0392b", border: "none", background: "none", padding: "0 4px" }}
-                                    onClick={(e) => { e.stopPropagation(); handleRemoveStudent(student._id, student.name); }}
-                                >
-                                    <i className="bi bi-trash"></i>
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        title={`Block ${student.name}`}
+                                        style={{ color: "#c0392b", border: "none", background: "none", padding: "0 4px" }}
+                                        onClick={(e) => { e.stopPropagation(); handleBlockStudent(student._id, student.name); }}
+                                    >
+                                        <i className="bi bi-slash-circle"></i>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        title={`Remove ${student.name}`}
+                                        style={{ color: "#c0392b", border: "none", background: "none", padding: "0 4px" }}
+                                        onClick={(e) => { e.stopPropagation(); handleRemoveStudent(student._id, student.name); }}
+                                    >
+                                        <i className="bi bi-trash"></i>
+                                    </button>
+                                </>
                             )}
                             <input
                                 type="checkbox"
@@ -459,6 +422,7 @@ export default function TeacherClassroomDetails() {
                     ))}
                 </div>
                 )}
+
             </div>
 
             <div className="card shadow-sm p-4 mb-4">

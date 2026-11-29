@@ -246,7 +246,7 @@ export default function StudentDashboard() {
                                 className={`activity-row activity-${tx.amount > 0 ? "reward" : "cost"} align-items-start`}
                             >
                                 <i
-                                    className={`bi ${tx.amount > 0 ? "bi-arrow-up-circle-fill" : "bi-dash-circle-fill"} me-2`}
+                                    className={`bi ${tx.amount > 0 ? "bi-arrow-up-circle-fill" : "bi-bag-fill"} me-2`}
                                     aria-hidden="true"
                                 />
 
