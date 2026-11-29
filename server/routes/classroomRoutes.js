@@ -5,6 +5,7 @@ const PointTransaction = require("../models/PointTransaction");
 const { generateUniqueJoinCode } = require("../utils/generateJoinCode");
 const { protect } = require("../middleware/authMiddleware");
 const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
+const { startOfDay, endOfDay } = require("../utils/dayRange");
 
 const router = express.Router();
 
@@ -316,6 +317,71 @@ router.put("/:id", protect, async (req, res) => {
         res.json(classroom);
     } catch (err) {
         res.status(500).json({ message: "Failed to update classroom." });
+    }
+});
+
+// Point history for one student in one classroom, filterable and paged.
+// Scoped to this classroom: a teacher should not see what a colleague
+// awarded in a different class.
+router.get("/:id/students/:studentId/history", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can view student history." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+            students: req.params.studentId,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Student not found in this classroom." });
+        }
+
+        const query = {
+            student: req.params.studentId,
+            classroom: classroom._id,
+        };
+
+        if (req.query.q) {
+            // escape so a stray ( or * cannot break or stall the query
+            const safe = String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            query.reason = new RegExp(safe, "i");
+        }
+
+        // Both bounds resolve in the app timezone, so "to the 28th" covers the
+        // whole of the 28th as the teacher sees it, not a UTC-shifted window.
+        const from = req.query.from ? startOfDay(String(req.query.from)) : null;
+        const to = req.query.to ? endOfDay(String(req.query.to)) : null;
+
+        if (from || to) {
+            query.createdAt = {};
+            if (from) query.createdAt.$gte = from;
+            if (to) query.createdAt.$lte = to;
+        }
+
+        const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 200);
+        const skip = Math.max(Number(req.query.skip) || 0, 0);
+
+        const [items, total] = await Promise.all([
+            PointTransaction.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            PointTransaction.countDocuments(query),
+        ]);
+
+        res.json({
+            total,
+            skip,
+            limit,
+            items: items.map((t) => ({
+                _id: t._id,
+                amount: t.amount,
+                reason: t.reason,
+                createdAt: t.createdAt,
+            })),
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to fetch student history." });
     }
 });
 

@@ -9,6 +9,13 @@ export default function TeacherStudentDetail() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const [history, setHistory] = useState([]);
+    const [historyTotal, setHistoryTotal] = useState(0);
+    const [loadingHistory, setLoadingHistory] = useState(false);
+    const [query, setQuery] = useState("");
+    const [from, setFrom] = useState("");
+    const [to, setTo] = useState("");
+
     const [editingPetId, setEditingPetId] = useState(null);
     const [nameInput, setNameInput] = useState("");
     const [nameError, setNameError] = useState("");
@@ -27,6 +34,34 @@ export default function TeacherStudentDetail() {
     useEffect(() => {
         fetchStudent();
     }, [id, studentId]);
+
+    const loadHistory = async (skip = 0) => {
+        setLoadingHistory(true);
+
+        try {
+            const params = new URLSearchParams({ skip: String(skip) });
+            if (query.trim()) params.set("q", query.trim());
+            if (from) params.set("from", from);
+            if (to) params.set("to", to);
+
+            const res = await api.get(
+                `/api/classrooms/${id}/students/${studentId}/history?${params}`
+            );
+
+            setHistoryTotal(res.data.total);
+            setHistory((prev) => (skip === 0 ? res.data.items : [...prev, ...res.data.items]));
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to load history.");
+        } finally {
+            setLoadingHistory(false);
+        }
+    };
+
+    // debounce so typing in the search box does not fire a request per keystroke
+    useEffect(() => {
+        const timer = setTimeout(() => loadHistory(0), 300);
+        return () => clearTimeout(timer);
+    }, [id, studentId, query, from, to]);
 
     const startRename = (pet) => {
         setEditingPetId(pet._id);
@@ -177,6 +212,93 @@ export default function TeacherStudentDetail() {
                     ))}
                 </div>
             )}
+
+            <div className="card shadow-sm p-4 mt-4">
+                <h5 className="mb-3">
+                    Points in {classroom.name}
+                    {historyTotal > 0 && (
+                        <small className="text-muted fw-normal ms-2">
+                            showing {history.length} of {historyTotal}
+                        </small>
+                    )}
+                </h5>
+
+                <div className="row g-2 mb-3">
+                    <div className="col-md-6">
+                        <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Search reasons..."
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="col-md-3">
+                        <input
+                            type="date"
+                            className="form-control form-control-sm"
+                            value={from}
+                            max={to || undefined}
+                            onChange={(e) => setFrom(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="col-md-3">
+                        <input
+                            type="date"
+                            className="form-control form-control-sm"
+                            value={to}
+                            min={from || undefined}
+                            onChange={(e) => setTo(e.target.value)}
+                        />
+                    </div>
+                </div>
+
+                {history.length === 0 ? (
+                    <p className="text-muted mb-0">
+                        {loadingHistory
+                            ? "Loading..."
+                            : query || from || to
+                            ? "No awards match those filters."
+                            : "No points awarded to this student in this classroom yet."}
+                    </p>
+                ) : (
+                    <div className="activity-log">
+                        {history.map((t) => (
+                            <div
+                                key={t._id}
+                                className={`activity-row activity-${t.amount > 0 ? "reward" : "cost"}`}
+                            >
+                                <i
+                                    className={`bi ${t.amount > 0 ? "bi-arrow-up-circle-fill" : "bi-bag-fill"} me-2`}
+                                    aria-hidden="true"
+                                />
+                                <span className="activity-time">
+                                    {new Date(t.createdAt).toLocaleDateString(undefined, {
+                                        month: "short",
+                                        day: "numeric",
+                                    })}
+                                </span>
+                                <span className="activity-text">
+                                    {t.amount > 0 ? `+${t.amount}` : t.amount} pts • {t.reason}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {history.length < historyTotal && (
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary mt-3 align-self-start"
+                        onClick={() => loadHistory(history.length)}
+                        disabled={loadingHistory}
+                    >
+                        {loadingHistory ? "Loading..." : "Load more"}
+                    </button>
+                )}
+            </div>
         </div>
     );
 }
