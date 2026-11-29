@@ -170,12 +170,6 @@ export default function TeacherClassroomDetails() {
         <div className="d-flex justify-content-between align-items-center mb-4">
             <h2>Classroom Details</h2>
              <div className="d-flex gap-2">
-                <Link
-                    to={`/teacher/classrooms/${id}/students`}
-                    className="btn btn-outline-primary"
-                >
-                    Student Overview
-                </Link>
                 <Link to="/teacher" className="btn btn-outline-secondary">
                 Back to Dashboard
                 </Link>
@@ -188,45 +182,68 @@ export default function TeacherClassroomDetails() {
         {!loading && !error && classroom && (
             <>
             <div className="card shadow-sm p-4 mb-4">
-                <div className="d-flex justify-content-between align-items-start">
-                    <div>
-                        <h3 className="mb-2">{classroom.name}</h3>
+                <h3 className="mb-2">{classroom.name}</h3>
 
-                        {classroom.description && (
-                            <p className="text-muted mb-3">{classroom.description}</p>
-                        )}
+                {classroom.description && (
+                    <p className="text-muted mb-3">{classroom.description}</p>
+                )}
 
-                        <p className="mb-1">
-                            <strong>Join Code:</strong> {classroom.joinCode}
+                <p className="mb-1">
+                    <strong>Join Code:</strong> {classroom.joinCode}
+                </p>
 
-                        </p>
+                {classroom.teacher && (
+                    <p className="mb-0">
+                        <strong>Teacher:</strong> {classroom.teacher.name}
+                    </p>
+                )}
+            </div>
 
-                        {classroom.teacher && (
-                            <p className="mb-0">
-                                <strong>Teacher:</strong> {classroom.teacher.name}
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="d-flex gap-2">
+            {/* The three destinations used to be split between the page header
+                and this card's corner, which made them hard to find. */}
+            <div className="row g-4 mb-4">
+                {[
+                    {
+                        to: `/teacher/classrooms/${id}/students`,
+                        icon: "bi-people-fill",
+                        color: "var(--color-green)",
+                        title: "Student Overview",
+                        subtitle: `${classroom.students.length} ${
+                            classroom.students.length === 1 ? "student" : "students"
+                        }`,
+                    },
+                    {
+                        to: `/teacher/classrooms/${id}/insights`,
+                        icon: "bi-graph-up-arrow",
+                        color: "var(--color-amber)",
+                        title: "Insights",
+                        subtitle: "What you're rewarding, over time",
+                    },
+                    {
+                        to: `/teacher/classrooms/${id}/settings`,
+                        icon: "bi-gear-fill",
+                        color: "var(--color-text)",
+                        title: "Settings",
+                        subtitle: "Join code, blocked students, archive",
+                    },
+                ].map((tile) => (
+                    <div className="col-md-4" key={tile.to}>
                         <Link
-                            to={`/teacher/classrooms/${id}/settings`}
-                            className="btn btn-sm btn-outline-secondary"
+                            to={tile.to}
+                            className="card shadow-sm p-4 text-decoration-none text-dark hover-effect h-100"
                         >
-                            <i className="bi bi-gear me-1" />
-                            Settings
-                        </Link>
-
-                        <Link
-                            to={`/teacher/classrooms/${id}/insights`}
-                            className="btn btn-sm btn-outline-secondary"
-                        >
-                            <i className="bi bi-bar-chart me-1" />
-                            Insights
+                            <div className="d-flex flex-column align-items-center text-center">
+                                <i
+                                    className={`bi ${tile.icon} tile-icon`}
+                                    style={{ color: tile.color }}
+                                    aria-hidden="true"
+                                />
+                                <h5 className="mt-2 mb-1">{tile.title}</h5>
+                                <p className="text-muted mb-0 small">{tile.subtitle}</p>
+                            </div>
                         </Link>
                     </div>
-                </div>
-
+                ))}
             </div>
 
             <div className="card shadow-sm p-4 mb-4">
