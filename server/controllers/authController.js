@@ -4,6 +4,8 @@ const jwt = require("jsonwebtoken");
 const Pet = require("../models/Pet");
 const { validatePassword, MIN_LENGTH } = require("../utils/validatePassword");
 const { validateUsername } = require("../utils/validateUsername");
+const { validatePersonName } = require("../utils/validatePersonName");
+const { validateEmail } = require("../utils/validateEmail");
 
 // Generate JWT
 const generateToken = (user) => {
@@ -11,6 +13,7 @@ const generateToken = (user) => {
         {
             id: user._id,
             role: user.role,
+            tv: user.tokenVersion ?? 0,
         },
         process.env.JWT_SECRET,
         {expiresIn: "7d"}
@@ -39,14 +42,31 @@ exports.registerUser = async (req, res) => {
             return res.status(400).json({ message: passwordError });
         }
 
-        // Check for existing users
-        if (role === "teacher" && email) {
-            const existingTeacher = await User.findOne({ email: email.toLowerCase().trim() });
+        // Same validators the settings page uses, so an account cannot be
+        // created in a shape its owner would be forbidden from saving later.
+        const nameResult = validatePersonName(name);
+
+        if (nameResult.error) {
+            return res.status(400).json({ message: nameResult.error });
+        }
+
+        let canonicalEmail = email;
+
+        if (role === "teacher") {
+            const result = validateEmail(email);
+
+            if (result.error) {
+                return res.status(400).json({ message: result.error });
+            }
+
+            canonicalEmail = result.email;
+
+            const existingTeacher = await User.findOne({ email: canonicalEmail });
             if (existingTeacher) {
                 return res.status(400).json({message: "Email is already in use."});
             }
         }
-        
+
         // Canonical lowercase form, validated with the same rules a teacher's
         // edit uses, so a username can never be created in a shape a teacher
         // would be forbidden from setting.
@@ -67,7 +87,13 @@ exports.registerUser = async (req, res) => {
             }
         }
 
-        const user = new User({name, username: canonicalUsername, email, password, role});
+        const user = new User({
+            name: nameResult.name,
+            username: canonicalUsername,
+            email: canonicalEmail,
+            password,
+            role,
+        });
         await user.save();
 
         // if (user.role === "student") {
@@ -184,9 +210,15 @@ exports.changePassword = async (req, res) => {
 
         // The pre("save") hook hashes it; never store the plain value.
         user.password = newPassword;
+        // Retires every token issued before now, so a session on another
+        // device cannot keep using the old password's access.
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
         await user.save();
 
-        res.json({ message: "Password updated." });
+        // The caller is the account owner and is still entitled to be signed
+        // in, so hand them a token on the new version rather than logging the
+        // person who just changed their password out of their own browser.
+        res.json({ message: "Password updated.", token: generateToken(user) });
     } catch (error) {
         res.status(500).json({ message: "Failed to update password." });
     }
@@ -243,5 +275,106 @@ exports.setAvatar = async (req, res) => {
         res.json({ avatar: user.avatar });
     } catch (error) {
         res.status(500).json({ message: "Failed to update profile icon." });
+    }
+};
+
+// A teacher updating their own name and email.
+//
+// Students are not allowed here on purpose: their name and username are
+// managed by their teacher, which keeps a classroom roster identifiable and
+// means a child cannot rename themselves mid-term.
+exports.updateProfile = async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Ask your teacher to change your details." });
+        }
+
+        const user = await User.findById(req.user._id);
+
+        if (!user) {
+            return res.status(404).json({ message: "User not found." });
+        }
+
+        const updates = {};
+
+        if (req.body.name !== undefined) {
+            const result = validatePersonName(req.body.name);
+
+            if (result.error) {
+                return res.status(400).json({ message: result.error });
+            }
+
+            if (result.name !== user.name) updates.name = result.name;
+        }
+
+        if (req.body.email !== undefined) {
+            const result = validateEmail(req.body.email);
+
+            if (result.error) {
+                return res.status(400).json({ message: result.error });
+            }
+
+            if (result.email !== user.email) {
+                // Email is a login credential, so proving the current password
+                // stops an unattended session being used to take the account.
+                // Once mail sending exists this should also verify the new
+                // address before switching, or a typo is a permanent lockout.
+                if (!req.body.currentPassword) {
+                    return res.status(400).json({
+                        message: "Enter your current password to change your email.",
+                    });
+                }
+
+                const valid = await argon2.verify(user.password, req.body.currentPassword);
+
+                if (!valid) {
+                    return res.status(400).json({ message: "Current password is incorrect." });
+                }
+
+                const taken = await User.findOne({
+                    email: result.email,
+                    _id: { $ne: user._id },
+                });
+
+                if (taken) {
+                    return res.status(400).json({ message: "That email is already in use." });
+                }
+
+                updates.email = result.email;
+            }
+        }
+
+        if (Object.keys(updates).length === 0) {
+            return res.json({
+                message: "No changes made.",
+                name: user.name,
+                email: user.email,
+            });
+        }
+
+        Object.assign(user, updates);
+
+        // Only the email is a credential. A name change must not sign anyone
+        // out -- being logged out for fixing a typo is hostile.
+        const credentialChanged = updates.email !== undefined;
+
+        if (credentialChanged) {
+            user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+        }
+
+        await user.save();
+
+        res.json({
+            message: "Details updated.",
+            name: user.name,
+            email: user.email,
+            ...(credentialChanged ? { token: generateToken(user) } : {}),
+        });
+    } catch (error) {
+        if (error?.code === 11000) {
+            return res.status(400).json({ message: "That email is already in use." });
+        }
+
+        res.status(500).json({ message: "Failed to update your details." });
     }
 };

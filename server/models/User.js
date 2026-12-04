@@ -43,6 +43,15 @@ const userSchema = new mongoose.Schema(
             default: 0,
         },
 
+        // Bumped whenever a credential changes, which invalidates every
+        // token issued before it. Without this a password reset leaves any
+        // existing session working until the 7 day expiry -- so resetting
+        // because someone else got in would not actually lock them out.
+        tokenVersion: {
+            type: Number,
+            default: 0,
+        },
+
         // Species of a pet the student owns, shown as their profile icon.
         // Stored as species rather than a pet id so it survives the pet being
         // switched or released. Null means fall back to initials.

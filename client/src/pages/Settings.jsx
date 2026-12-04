@@ -6,11 +6,19 @@ import Avatar from "../components/Avatar";
 import { AVATAR_SPECIES } from "../utils/avatars";
 
 export default function Settings() {
-    const { user, updateUser } = useAuth();
+    const { user, updateUser, updateToken } = useAuth();
 
     const [ownedPets, setOwnedPets] = useState([]);
     const [avatar, setAvatar] = useState(null);
     const [savingAvatar, setSavingAvatar] = useState(false);
+
+    const [profileName, setProfileName] = useState("");
+    const [profileEmail, setProfileEmail] = useState("");
+    const [profilePassword, setProfilePassword] = useState("");
+    const [profileError, setProfileError] = useState("");
+    const [profileSuccess, setProfileSuccess] = useState("");
+    const [savingProfile, setSavingProfile] = useState(false);
+    const [editingDetails, setEditingDetails] = useState(false);
 
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -30,6 +38,8 @@ export default function Settings() {
                 const res = await api.get("/api/auth/me");
                 setProfile(res.data);
                 setAvatar(res.data.avatar);
+                setProfileName(res.data.name || "");
+                setProfileEmail(res.data.email || "");
 
                 // Only students have pets to choose from.
                 if (res.data.role === "student") {
@@ -66,6 +76,60 @@ export default function Settings() {
         }
     };
 
+    const emailChanged =
+        profileEmail.trim().toLowerCase() !== (profile?.email || "").toLowerCase();
+
+    const profileDirty = profileName.trim() !== (profile?.name || "") || emailChanged;
+
+    const startDetailsEdit = () => {
+        setProfileName(profile?.name || "");
+        setProfileEmail(profile?.email || "");
+        setProfilePassword("");
+        setProfileError("");
+        setProfileSuccess("");
+        setEditingDetails(true);
+    };
+
+    // Discards edits by resetting the fields from the loaded profile, so
+    // reopening the form never shows a half-typed value from last time.
+    const cancelDetailsEdit = () => {
+        setProfileName(profile?.name || "");
+        setProfileEmail(profile?.email || "");
+        setProfilePassword("");
+        setProfileError("");
+        setEditingDetails(false);
+    };
+
+    const handleProfileSave = async () => {
+        setSavingProfile(true);
+        setProfileError("");
+        setProfileSuccess("");
+
+        try {
+            const res = await api.patch("/api/auth/profile", {
+                name: profileName,
+                email: profileEmail,
+                // Only sent when it is needed, so a name-only edit is frictionless.
+                ...(emailChanged ? { currentPassword: profilePassword } : {}),
+            });
+
+            setProfile((prev) => ({ ...prev, name: res.data.name, email: res.data.email }));
+            setProfileName(res.data.name);
+            setProfileEmail(res.data.email || "");
+            setProfilePassword("");
+            // Only sent when the email changed, which retires the old token.
+            updateToken(res.data.token);
+            setProfileSuccess(res.data.message || "Details updated.");
+            setEditingDetails(false);
+            // Keep the navbar's name in step.
+            updateUser({ name: res.data.name });
+        } catch (err) {
+            setProfileError(err.response?.data?.message || "Failed to update your details.");
+        } finally {
+            setSavingProfile(false);
+        }
+    };
+
     // Students choose from pets they own, deduplicated since they can own two
     // of the same kind. Teachers collect nothing, so they get the full set.
     const avatarChoices =
@@ -93,6 +157,10 @@ export default function Settings() {
                 currentPassword,
                 newPassword,
             });
+
+            // The old token was retired by the change; adopt the new one so
+            // this browser stays signed in while other devices do not.
+            updateToken(res.data.token);
 
             setSuccess(res.data.message || "Password updated.");
             setCurrentPassword("");
@@ -169,26 +237,133 @@ export default function Settings() {
                 </div>
 
                 <div className="row g-3">
-                    <div className="col-sm-6">
-                        <div className="text-muted small">Name</div>
-                        <div className="fw-semibold">{profile?.name}</div>
-                    </div>
+                    {profile?.role === "teacher" ? (
+                        editingDetails ? (
+                            <>
+                                <div className="col-sm-6">
+                                    <label className="form-label text-muted small mb-1" htmlFor="profile-name">
+                                        Name
+                                    </label>
+                                    <input
+                                        id="profile-name"
+                                        className="form-control"
+                                        value={profileName}
+                                        onChange={(e) => setProfileName(e.target.value)}
+                                        maxLength={40}
+                                        autoFocus
+                                    />
+                                </div>
 
-                    <div className="col-sm-6">
-                        <div className="text-muted small">
-                            {profile?.role === "teacher" ? "Email" : "Username"}
-                        </div>
-                        <div className="fw-semibold">
-                            {profile?.email || profile?.username}
-                        </div>
-                    </div>
+                                <div className="col-sm-6">
+                                    <label className="form-label text-muted small mb-1" htmlFor="profile-email">
+                                        Email
+                                    </label>
+                                    <input
+                                        id="profile-email"
+                                        type="email"
+                                        className="form-control"
+                                        value={profileEmail}
+                                        onChange={(e) => setProfileEmail(e.target.value)}
+                                    />
+                                </div>
+
+                                {/* Email is a login credential, so changing it asks
+                                    for the password. Name alone does not. */}
+                                {emailChanged && (
+                                    <div className="col-12">
+                                        <div className="alert alert-warning py-2 mb-2 small">
+                                            You are changing the email you sign in with. Other
+                                            devices will be signed out.
+                                        </div>
+
+                                        <label className="form-label text-muted small mb-1" htmlFor="profile-confirm">
+                                            Current password
+                                        </label>
+                                        <input
+                                            id="profile-confirm"
+                                            type="password"
+                                            className="form-control"
+                                            autoComplete="current-password"
+                                            value={profilePassword}
+                                            onChange={(e) => setProfilePassword(e.target.value)}
+                                        />
+                                    </div>
+                                )}
+
+                                <div className="col-12">
+                                    {profileError && (
+                                        <div className="alert alert-danger py-2 mb-2">{profileError}</div>
+                                    )}
+
+                                    <div className="d-flex gap-2">
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary"
+                                            onClick={handleProfileSave}
+                                            disabled={!profileDirty || savingProfile || !profileName.trim()}
+                                        >
+                                            {savingProfile ? "Saving..." : "Save Details"}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-secondary"
+                                            onClick={cancelDetailsEdit}
+                                            disabled={savingProfile}
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="col-sm-6">
+                                    <div className="text-muted small">Name</div>
+                                    <div className="fw-semibold">{profile?.name}</div>
+                                </div>
+
+                                <div className="col-sm-6">
+                                    <div className="text-muted small">Email</div>
+                                    <div className="fw-semibold">{profile?.email}</div>
+                                </div>
+
+                                <div className="col-12">
+                                    {profileSuccess && (
+                                        <div className="alert alert-success py-2 mb-2">{profileSuccess}</div>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary btn-sm"
+                                        onClick={startDetailsEdit}
+                                    >
+                                        <i className="bi bi-pencil me-1" aria-hidden="true" />
+                                        Edit Details
+                                    </button>
+                                </div>
+                            </>
+                        )
+                    ) : (
+                        <>
+                            <div className="col-sm-6">
+                                <div className="text-muted small">Name</div>
+                                <div className="fw-semibold">{profile?.name}</div>
+                            </div>
+
+                            <div className="col-sm-6">
+                                <div className="text-muted small">Username</div>
+                                <div className="fw-semibold">{profile?.username}</div>
+                            </div>
+
+                            <div className="col-12">
+                                <p className="text-muted small mb-0">
+                                    Your teacher can change your name or username for you.
+                                </p>
+                            </div>
+                        </>
+                    )}
                 </div>
-
-                <p className="text-muted small mb-0 mt-3">
-                    {profile?.role === "teacher"
-                        ? "Ask support if you need your name or email changed."
-                        : "Your teacher can change your name or username for you."}
-                </p>
             </div>
 
             <div className="card shadow-sm p-4">

@@ -570,6 +570,10 @@ router.patch("/:id/students/:studentId/password", protect, async (req, res) => {
         // Assigning the plain value is correct: the pre("save") hook on User
         // hashes it with argon2. Never store or log the plain value.
         student.password = tempPassword;
+        // No token is reissued here: the teacher is acting, not the student,
+        // and signing the student out everywhere is the point. If the reset
+        // is because someone else got into the account, that session dies.
+        student.tokenVersion = (student.tokenVersion ?? 0) + 1;
         await student.save();
 
         // Tell the student what happened, matching how renames announce
