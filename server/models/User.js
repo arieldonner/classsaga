@@ -12,6 +12,9 @@ const userSchema = new mongoose.Schema(
         username: {
             type: String,
             trim: true,
+            // Canonical lowercase: login looks up the lowercased input, so
+            // storing mixed case would make "Wesley" unreachable.
+            lowercase: true,
             unique: true,
             sparse: true,
         },

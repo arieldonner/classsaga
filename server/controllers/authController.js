@@ -3,6 +3,7 @@ const argon2 = require("argon2");
 const jwt = require("jsonwebtoken");
 const Pet = require("../models/Pet");
 const { validatePassword, MIN_LENGTH } = require("../utils/validatePassword");
+const { validateUsername } = require("../utils/validateUsername");
 
 // Generate JWT
 const generateToken = (user) => {
@@ -46,14 +47,27 @@ exports.registerUser = async (req, res) => {
             }
         }
         
-        if (role === "student" && username) {
-            const existingStudent = await User.findOne({ username: username.trim() });
+        // Canonical lowercase form, validated with the same rules a teacher's
+        // edit uses, so a username can never be created in a shape a teacher
+        // would be forbidden from setting.
+        let canonicalUsername = username;
+
+        if (role === "student") {
+            const result = validateUsername(username);
+
+            if (result.error) {
+                return res.status(400).json({ message: result.error });
+            }
+
+            canonicalUsername = result.username;
+
+            const existingStudent = await User.findOne({ username: canonicalUsername });
             if (existingStudent) {
                 return res.status(400).json({message: "Username is already taken."});
             }
         }
 
-        const user = new User({name, username, email, password, role});
+        const user = new User({name, username: canonicalUsername, email, password, role});
         await user.save();
 
         // if (user.role === "student") {
@@ -99,7 +113,9 @@ exports.loginUser = async (req, res) => {
 
         const user = hasEmail
             ? await User.findOne({ email: email.toLowerCase().trim() })
-            : await User.findOne({ username: username.trim() });
+            // Lowercased to match how usernames are stored: an exact match
+            // meant a student who capitalised differently could not log in.
+            : await User.findOne({ username: username.trim().toLowerCase() });
 
         if (!user) {
             return res.status(400).json({message: "Invalid user credentials."});

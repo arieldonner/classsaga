@@ -20,6 +20,12 @@ export default function TeacherStudentDetail() {
     const [nameInput, setNameInput] = useState("");
     const [nameError, setNameError] = useState("");
 
+    const [editingProfile, setEditingProfile] = useState(false);
+    const [profileName, setProfileName] = useState("");
+    const [profileUsername, setProfileUsername] = useState("");
+    const [profileError, setProfileError] = useState("");
+    const [savingProfile, setSavingProfile] = useState(false);
+
     const [confirmingReset, setConfirmingReset] = useState(false);
     const [resetting, setResetting] = useState(false);
     const [tempPassword, setTempPassword] = useState("");
@@ -161,10 +167,41 @@ export default function TeacherStudentDetail() {
         return "#c0392b";
     };
 
+    const openProfileEdit = () => {
+        setProfileName(data.student.name);
+        setProfileUsername(data.student.username || "");
+        setProfileError("");
+        setEditingProfile(true);
+    };
+
+    const handleProfileSave = async () => {
+        setSavingProfile(true);
+        setProfileError("");
+
+        try {
+            await api.patch(`/api/classrooms/${id}/students/${studentId}/profile`, {
+                name: profileName,
+                username: profileUsername,
+            });
+
+            setEditingProfile(false);
+            await fetchStudent();
+        } catch (err) {
+            setProfileError(err.response?.data?.message || "Failed to update student.");
+        } finally {
+            setSavingProfile(false);
+        }
+    };
+
+
     if (loading) return <div className="container py-4"><p>Loading student...</p></div>;
     if (!data) return <div className="container py-4"><div className="alert alert-danger">{error}</div></div>;
 
     const { student, studentLevel, pets, classroom } = data;
+
+    // Below the guards above: `data` is null on the first render.
+    const usernameChanged =
+        profileUsername.trim().toLowerCase() !== (student.username || "").toLowerCase();
 
     return (
         <div className="container py-4">
@@ -181,6 +218,15 @@ export default function TeacherStudentDetail() {
                     <button
                         type="button"
                         className="btn btn-outline-secondary"
+                        onClick={openProfileEdit}
+                    >
+                        <i className="bi bi-pencil me-1" aria-hidden="true" />
+                        Edit Details
+                    </button>
+
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
                         onClick={() => setConfirmingReset(true)}
                     >
                         <i className="bi bi-key me-1" aria-hidden="true" />
@@ -194,6 +240,100 @@ export default function TeacherStudentDetail() {
             </div>
 
             {error && <div className="alert alert-danger">{error}</div>}
+
+            {editingProfile && (
+                <>
+                    <div
+                        className="modal fade show d-block"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="edit-student-title"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget && !savingProfile) {
+                                setEditingProfile(false);
+                            }
+                        }}
+                    >
+                        <div className="modal-dialog modal-dialog-centered">
+                            <div className="modal-content">
+                                <div className="modal-header">
+                                    <h5 className="modal-title" id="edit-student-title">
+                                        Edit Student Details
+                                    </h5>
+                                </div>
+
+                                <div className="modal-body">
+                                    {profileError && (
+                                        <div className="alert alert-danger">{profileError}</div>
+                                    )}
+
+                                    <div className="mb-3">
+                                        <label className="form-label" htmlFor="student-name">
+                                            Name
+                                        </label>
+                                        <input
+                                            id="student-name"
+                                            className="form-control"
+                                            value={profileName}
+                                            onChange={(e) => setProfileName(e.target.value)}
+                                            maxLength={40}
+                                            autoFocus
+                                        />
+                                    </div>
+
+                                    <div className="mb-2">
+                                        <label className="form-label" htmlFor="student-username">
+                                            Username
+                                        </label>
+                                        <input
+                                            id="student-username"
+                                            className="form-control"
+                                            value={profileUsername}
+                                            onChange={(e) => setProfileUsername(e.target.value)}
+                                            maxLength={20}
+                                            aria-describedby="student-username-help"
+                                        />
+                                        <div id="student-username-help" className="form-text">
+                                            Letters, numbers, and . _ or - only. Saved in lower case.
+                                        </div>
+                                    </div>
+
+                                    {/* Changing this changes how the student signs
+                                        in, so it cannot be a silent edit. */}
+                                    {usernameChanged && (
+                                        <div className="alert alert-warning mb-0 py-2 small">
+                                            This changes how {student.name} signs in. Tell them
+                                            their new username, or they will not be able to log in.
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="modal-footer">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={() => setEditingProfile(false)}
+                                        disabled={savingProfile}
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary"
+                                        onClick={handleProfileSave}
+                                        disabled={savingProfile || !profileName.trim()}
+                                    >
+                                        {savingProfile ? "Saving..." : "Save"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="modal-backdrop fade show" />
+                </>
+            )}
 
             {/* Bootstrap's JS bundle isn't loaded, so the modal is driven by
                 state and its CSS classes rather than by Modal.show(). */}
