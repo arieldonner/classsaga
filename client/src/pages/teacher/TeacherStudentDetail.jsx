@@ -20,6 +20,62 @@ export default function TeacherStudentDetail() {
     const [nameInput, setNameInput] = useState("");
     const [nameError, setNameError] = useState("");
 
+    const [confirmingReset, setConfirmingReset] = useState(false);
+    const [resetting, setResetting] = useState(false);
+    const [tempPassword, setTempPassword] = useState("");
+    const [copied, setCopied] = useState(false);
+
+    const handleResetPassword = async () => {
+        setResetting(true);
+        setError("");
+
+        try {
+            const res = await api.patch(
+                `/api/classrooms/${id}/students/${studentId}/password`
+            );
+
+            setTempPassword(res.data.tempPassword);
+            setConfirmingReset(false);
+            setCopied(false);
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to reset password.");
+            setConfirmingReset(false);
+        } finally {
+            setResetting(false);
+        }
+    };
+
+    // Clipboard access can be blocked or unavailable over plain http, so the
+    // password stays on screen to be read out rather than relying on this.
+    const copyPassword = async () => {
+        try {
+            await navigator.clipboard.writeText(tempPassword);
+            setCopied(true);
+        } catch {
+            setCopied(false);
+        }
+    };
+
+    const modalOpen = confirmingReset || Boolean(tempPassword);
+
+    // Escape closes the confirm step, but never the revealed password: that
+    // value cannot be shown again, so it takes a deliberate Done.
+    useEffect(() => {
+        if (!modalOpen) return;
+
+        const onKeyDown = (e) => {
+            if (e.key === "Escape" && confirmingReset && !resetting) setConfirmingReset(false);
+        };
+
+        document.addEventListener("keydown", onKeyDown);
+        document.body.style.overflow = "hidden";
+
+        return () => {
+            document.removeEventListener("keydown", onKeyDown);
+            document.body.style.overflow = "";
+        };
+    }, [modalOpen, confirmingReset, resetting]);
+
     const fetchStudent = async () => {
         try {
             const res = await api.get(`/api/classrooms/${id}/students/${studentId}`);
@@ -121,12 +177,133 @@ export default function TeacherStudentDetail() {
                     </p>
                 </div>
 
-                <Link to={`/teacher/classrooms/${id}/students`} className="btn btn-outline-secondary">
-                    Back to {classroom.name}
-                </Link>
+                <div className="d-flex gap-2 flex-shrink-0">
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={() => setConfirmingReset(true)}
+                    >
+                        <i className="bi bi-key me-1" aria-hidden="true" />
+                        Reset Password
+                    </button>
+
+                    <Link to={`/teacher/classrooms/${id}/students`} className="btn btn-outline-secondary">
+                        Back to {classroom.name}
+                    </Link>
+                </div>
             </div>
 
             {error && <div className="alert alert-danger">{error}</div>}
+
+            {/* Bootstrap's JS bundle isn't loaded, so the modal is driven by
+                state and its CSS classes rather than by Modal.show(). */}
+            {modalOpen && (
+                <>
+                    <div
+                        className="modal fade show d-block"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="reset-password-title"
+                        onMouseDown={(e) => {
+                            // Backdrop click cancels, but only before the password
+                            // exists -- a stray click must not discard it.
+                            if (e.target === e.currentTarget && confirmingReset && !resetting) {
+                                setConfirmingReset(false);
+                            }
+                        }}
+                    >
+                        <div className="modal-dialog modal-dialog-centered">
+                            <div className="modal-content">
+                                {confirmingReset ? (
+                                    <>
+                                        <div className="modal-header">
+                                            <h5 className="modal-title" id="reset-password-title">
+                                                Reset password
+                                            </h5>
+                                        </div>
+
+                                        <div className="modal-body">
+                                            <p className="mb-0">
+                                                Reset the password for <strong>{student.name}</strong>?
+                                                Their current password stops working straight away,
+                                                and you will need to give them the new one.
+                                            </p>
+                                        </div>
+
+                                        <div className="modal-footer">
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline-secondary"
+                                                onClick={() => setConfirmingReset(false)}
+                                                disabled={resetting}
+                                            >
+                                                Cancel
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-primary"
+                                                onClick={handleResetPassword}
+                                                disabled={resetting}
+                                                autoFocus
+                                            >
+                                                {resetting ? "Resetting..." : "Reset password"}
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="modal-header">
+                                            <h5 className="modal-title" id="reset-password-title">
+                                                New password for {student.name}
+                                            </h5>
+                                        </div>
+
+                                        <div className="modal-body text-center">
+                                            <div className="d-flex align-items-center justify-content-center gap-2 mb-3">
+                                                <code className="fs-4 px-3 py-2 bg-white border rounded">
+                                                    {tempPassword}
+                                                </code>
+
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-outline-secondary"
+                                                    onClick={copyPassword}
+                                                >
+                                                    <i
+                                                        className={`bi ${copied ? "bi-check2" : "bi-clipboard"} me-1`}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {copied ? "Copied" : "Copy"}
+                                                </button>
+                                            </div>
+
+                                            <p className="text-muted small mb-0">
+                                                Copy or write this down now — it is not stored
+                                                anywhere and cannot be shown again. You can always
+                                                reset it a second time.
+                                            </p>
+                                        </div>
+
+                                        <div className="modal-footer">
+                                            <button
+                                                type="button"
+                                                className="btn btn-primary"
+                                                onClick={() => setTempPassword("")}
+                                                autoFocus
+                                            >
+                                                Done
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="modal-backdrop fade show" />
+                </>
+            )}
 
             <h5 className="mb-3">Pets ({pets.length})</h5>
 

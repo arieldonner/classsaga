@@ -4,8 +4,11 @@ const Pet = require("../models/Pet");
 const PointTransaction = require("../models/PointTransaction");
 const { generateUniqueJoinCode } = require("../utils/generateJoinCode");
 const { protect } = require("../middleware/authMiddleware");
+const User = require("../models/User");
 const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
 const { startOfDay, endOfDay } = require("../utils/dayRange");
+const generateTempPassword = require("../utils/generateTempPassword");
+const logActivity = require("../utils/logActivity");
 
 const router = express.Router();
 
@@ -94,7 +97,7 @@ router.post("/:id/students/:studentId/block", protect, async (req, res) => {
                 $pull: { students: req.params.studentId },
                 $addToSet: { blockedStudents: req.params.studentId },
             },
-            { new: true }
+            { returnDocument: "after" }
         ).populate("students", "name username points")
             .populate("blockedStudents", "name username")
             .populate("teacher", "name");
@@ -119,7 +122,7 @@ router.delete("/:id/blocked/:studentId", protect, async (req, res) => {
         const classroom = await Classroom.findOneAndUpdate(
             { _id: req.params.id, teacher: req.user._id },
             { $pull: { blockedStudents: req.params.studentId } },
-            { new: true }
+            { returnDocument: "after" }
         ).populate("students", "name username points")
             .populate("blockedStudents", "name username")
             .populate("teacher", "name");
@@ -256,7 +259,7 @@ router.patch("/:id/unarchive", protect, async (req, res) => {
         const classroom = await Classroom.findOneAndUpdate(
             { _id: req.params.id, teacher: req.user._id },
             { isArchived: false },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (!classroom) {
@@ -425,6 +428,66 @@ router.get("/:id/students/:studentId", protect, async (req, res) => {
         });
     } catch (err) {
         res.status(500).json({ message: "Failed to fetch student." });
+    }
+});
+
+// Resets one student's password to a generated temporary one. Students have
+// no email, so a teacher is the only recovery path they have -- without this
+// a forgotten password locks a child out of their pet permanently.
+//
+// The password is generated rather than chosen: a teacher under time pressure
+// picks something like the student's own name.
+router.patch("/:id/students/:studentId/password", protect, async (req, res) => {
+    try {
+        if (req.user.role !== "teacher") {
+            return res.status(403).json({ message: "Only teachers can reset passwords." });
+        }
+
+        const classroom = await Classroom.findOne({
+            _id: req.params.id,
+            teacher: req.user._id,
+            students: req.params.studentId,
+        });
+
+        if (!classroom) {
+            return res.status(404).json({ message: "Student not found in this classroom." });
+        }
+
+        // Belt and braces: the roster should only ever hold students, but a
+        // teacher must never be able to reset another teacher's password.
+        const student = await User.findOne({ _id: req.params.studentId, role: "student" });
+
+        if (!student) {
+            return res.status(404).json({ message: "Student not found." });
+        }
+
+        const tempPassword = generateTempPassword();
+
+        // Assigning the plain value is correct: the pre("save") hook on User
+        // hashes it with argon2. Never store or log the plain value.
+        student.password = tempPassword;
+        await student.save();
+
+        // Tell the student what happened, matching how renames announce
+        // themselves. Best effort -- a missing pet must not fail the reset.
+        try {
+            const pet = await Pet.findOne({ student: student._id, isActive: true });
+
+            if (pet) {
+                logActivity(pet, "Your teacher reset your password", "notice");
+                await pet.save();
+            }
+        } catch (logErr) {
+            console.error("Failed to log password reset activity", logErr);
+        }
+
+        res.json({
+            message: `Password reset for ${student.name}.`,
+            tempPassword,
+            student: { _id: student._id, name: student.name, username: student.username },
+        });
+    } catch (err) {
+        res.status(500).json({ message: "Failed to reset password." });
     }
 });
 
@@ -676,7 +739,7 @@ router.delete("/:id/students/:studentId", protect, async (req, res) => {
         const classroom = await Classroom.findOneAndUpdate(
             { _id: req.params.id, teacher: req.user._id },
             { $pull: { students: req.params.studentId } },
-            { new: true }
+            { returnDocument: "after" }
         ).populate("students", "name username points")
             .populate("teacher", "name");
 

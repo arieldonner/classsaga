@@ -229,7 +229,7 @@ router.post("/equip", protect, async (req, res) => {
                 shopItem: item._id,
             },
             {
-                new: true,
+                returnDocument: "after",
                 upsert: true,
                 runValidators: true,
             }

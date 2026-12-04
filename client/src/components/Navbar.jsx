@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Avatar from "./Avatar";
 
 export default function Navbar() {
     const { user, logout } = useAuth();
@@ -54,9 +55,14 @@ export default function Navbar() {
 
             {user && (
                 <div className="d-flex align-items-center">
-                    <span className="me-3 fw-semibold">
+                    <Link
+                        className="me-3 fw-semibold student-link d-flex align-items-center gap-2"
+                        to="/settings"
+                        title="Settings"
+                    >
+                        <Avatar species={user.avatar} name={user.name} size={32} />
                         {user.name}
-                    </span>
+                    </Link>
 
                     {user.role === "student" && (
                         <span className="me-3 text-muted">

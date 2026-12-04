@@ -39,6 +39,15 @@ const userSchema = new mongoose.Schema(
             type: Number,
             default: 0,
         },
+
+        // Species of a pet the student owns, shown as their profile icon.
+        // Stored as species rather than a pet id so it survives the pet being
+        // switched or released. Null means fall back to initials.
+        avatar: {
+            type: String,
+            enum: ["wolfy", "pengu", "snazake", "slimepet", "prickling", "dustbunny", "babydragon", null],
+            default: null,
+        },
     },
     { timestamps: true }
 );
