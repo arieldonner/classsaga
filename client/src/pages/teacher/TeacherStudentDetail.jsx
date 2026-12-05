@@ -277,8 +277,12 @@ export default function TeacherStudentDetail() {
                                             value={profileName}
                                             onChange={(e) => setProfileName(e.target.value)}
                                             maxLength={40}
+                                            aria-describedby="student-name-help"
                                             autoFocus
                                         />
+                                        <div id="student-name-help" className="form-text">
+                                            First name and last initial, e.g. Ava S.
+                                        </div>
                                     </div>
 
                                     <div className="mb-2">

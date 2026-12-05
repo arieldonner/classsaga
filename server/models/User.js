@@ -43,6 +43,17 @@ const userSchema = new mongoose.Schema(
             default: 0,
         },
 
+        // What kind of grown-up this is: a classroom teacher, a private
+        // tutor, or a parent. Deliberately NOT part of `role`, which is the
+        // permission boundary -- all three can do exactly the same things, so
+        // widening `role` would mean rewriting every authorization check for
+        // no gain. This drives vocabulary, onboarding and billing instead.
+        accountType: {
+            type: String,
+            enum: ["teacher", "tutor", "parent"],
+            default: "teacher",
+        },
+
         // Bumped whenever a credential changes, which invalidates every
         // token issued before it. Without this a password reset leaves any
         // existing session working until the 7 day expiry -- so resetting

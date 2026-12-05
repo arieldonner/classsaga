@@ -52,6 +52,12 @@ exports.registerUser = async (req, res) => {
 
         let canonicalEmail = email;
 
+        // Only meaningful for the grown-up roles; a student has no variant.
+        const ACCOUNT_TYPES = ["teacher", "tutor", "parent"];
+        const accountType = ACCOUNT_TYPES.includes(req.body.accountType)
+            ? req.body.accountType
+            : "teacher";
+
         if (role === "teacher") {
             const result = validateEmail(email);
 
@@ -93,6 +99,7 @@ exports.registerUser = async (req, res) => {
             email: canonicalEmail,
             password,
             role,
+            ...(role === "teacher" ? { accountType } : {}),
         });
         await user.save();
 
@@ -236,6 +243,7 @@ exports.getMe = async (req, res) => {
             role: req.user.role,
             points: req.user.points,
             avatar: req.user.avatar || null,
+            accountType: req.user.accountType || "teacher",
             // Sent so the form's hint cannot drift from the server's rule.
             passwordMinLength: MIN_LENGTH[req.user.role] ?? MIN_LENGTH.teacher,
         });
@@ -307,6 +315,19 @@ exports.updateProfile = async (req, res) => {
             if (result.name !== user.name) updates.name = result.name;
         }
 
+        if (req.body.accountType !== undefined) {
+            const ACCOUNT_TYPES = ["teacher", "tutor", "parent"];
+
+            if (!ACCOUNT_TYPES.includes(req.body.accountType)) {
+                return res.status(400).json({ message: "Pick a valid account type." });
+            }
+
+            // No credential implications, so no password and no token bump.
+            if (req.body.accountType !== user.accountType) {
+                updates.accountType = req.body.accountType;
+            }
+        }
+
         if (req.body.email !== undefined) {
             const result = validateEmail(req.body.email);
 
@@ -368,6 +389,7 @@ exports.updateProfile = async (req, res) => {
             message: "Details updated.",
             name: user.name,
             email: user.email,
+            accountType: user.accountType,
             ...(credentialChanged ? { token: generateToken(user) } : {}),
         });
     } catch (error) {

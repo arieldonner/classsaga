@@ -19,6 +19,7 @@ export default function Settings() {
     const [profileSuccess, setProfileSuccess] = useState("");
     const [savingProfile, setSavingProfile] = useState(false);
     const [editingDetails, setEditingDetails] = useState(false);
+    const [profileAccountType, setProfileAccountType] = useState("teacher");
 
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -40,6 +41,7 @@ export default function Settings() {
                 setAvatar(res.data.avatar);
                 setProfileName(res.data.name || "");
                 setProfileEmail(res.data.email || "");
+                setProfileAccountType(res.data.accountType || "teacher");
 
                 // Only students have pets to choose from.
                 if (res.data.role === "student") {
@@ -79,11 +81,15 @@ export default function Settings() {
     const emailChanged =
         profileEmail.trim().toLowerCase() !== (profile?.email || "").toLowerCase();
 
-    const profileDirty = profileName.trim() !== (profile?.name || "") || emailChanged;
+    const profileDirty =
+        profileName.trim() !== (profile?.name || "") ||
+        profileAccountType !== (profile?.accountType || "teacher") ||
+        emailChanged;
 
     const startDetailsEdit = () => {
         setProfileName(profile?.name || "");
         setProfileEmail(profile?.email || "");
+        setProfileAccountType(profile?.accountType || "teacher");
         setProfilePassword("");
         setProfileError("");
         setProfileSuccess("");
@@ -95,6 +101,7 @@ export default function Settings() {
     const cancelDetailsEdit = () => {
         setProfileName(profile?.name || "");
         setProfileEmail(profile?.email || "");
+        setProfileAccountType(profile?.accountType || "teacher");
         setProfilePassword("");
         setProfileError("");
         setEditingDetails(false);
@@ -109,13 +116,20 @@ export default function Settings() {
             const res = await api.patch("/api/auth/profile", {
                 name: profileName,
                 email: profileEmail,
+                accountType: profileAccountType,
                 // Only sent when it is needed, so a name-only edit is frictionless.
                 ...(emailChanged ? { currentPassword: profilePassword } : {}),
             });
 
-            setProfile((prev) => ({ ...prev, name: res.data.name, email: res.data.email }));
+            setProfile((prev) => ({
+                ...prev,
+                name: res.data.name,
+                email: res.data.email,
+                accountType: res.data.accountType,
+            }));
             setProfileName(res.data.name);
             setProfileEmail(res.data.email || "");
+            setProfileAccountType(res.data.accountType || "teacher");
             setProfilePassword("");
             // Only sent when the email changed, which retires the old token.
             updateToken(res.data.token);
@@ -267,6 +281,27 @@ export default function Settings() {
                                     />
                                 </div>
 
+                                <div className="col-12">
+                                    <label className="form-label text-muted small mb-1" htmlFor="profile-account-type">
+                                        I am a
+                                    </label>
+                                    <select
+                                        id="profile-account-type"
+                                        className="form-select"
+                                        value={profileAccountType}
+                                        onChange={(e) => setProfileAccountType(e.target.value)}
+                                        aria-describedby="profile-account-type-help"
+                                    >
+                                        <option value="teacher">Teacher</option>
+                                        <option value="tutor">Tutor</option>
+                                        <option value="parent">Parent</option>
+                                    </select>
+                                    <div id="profile-account-type-help" className="form-text">
+                                        Changes the wording around the app. It does not change
+                                        what you can do.
+                                    </div>
+                                </div>
+
                                 {/* Email is a login credential, so changing it asks
                                     for the password. Name alone does not. */}
                                 {emailChanged && (
@@ -326,6 +361,13 @@ export default function Settings() {
                                 <div className="col-sm-6">
                                     <div className="text-muted small">Email</div>
                                     <div className="fw-semibold">{profile?.email}</div>
+                                </div>
+
+                                <div className="col-12">
+                                    <div className="text-muted small">Account Type</div>
+                                    <div className="fw-semibold text-capitalize">
+                                        {profile?.accountType || "teacher"}
+                                    </div>
                                 </div>
 
                                 <div className="col-12">
