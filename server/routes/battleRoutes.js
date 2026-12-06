@@ -182,7 +182,7 @@ router.post("/attack", protect, async (req, res) => {
                 await InventoryItem.findOneAndUpdate(
                     { student: req.user._id, shopItem: droppedItem._id },
                     { $inc: { quantity: 1 } },
-                    { upsert: true, new: true }
+                    { upsert: true, returnDocument: "after" }
                 );
             }
 

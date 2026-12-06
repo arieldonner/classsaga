@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../api/api";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -8,6 +8,24 @@ export default function Login() {
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    // A retired or expired token redirects here with the reason, so someone
+    // who was signed out mid-session is told why instead of just landing on a
+    // blank login form.
+    useEffect(() => {
+        const reason = searchParams.get("reason");
+
+        if (!reason) return;
+
+        setNotice(reason);
+
+        // Cleared from the URL so a refresh or a shared link does not repeat it.
+        searchParams.delete("reason");
+        setSearchParams(searchParams, { replace: true });
+    }, []);
     const navigate = useNavigate();
     const { login } = useAuth();
 
@@ -103,6 +121,7 @@ export default function Login() {
             />
             </div>
 
+            {notice && <div className="alert alert-warning">{notice}</div>}
             {error && <div className="alert alert-danger">{error}</div>}
 
             <button type="submit" className="btn btn-success w-100">

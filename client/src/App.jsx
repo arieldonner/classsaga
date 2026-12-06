@@ -17,6 +17,7 @@ import TeacherStudentOverview from "./pages/teacher/TeacherStudentOverview";
 import TeacherStudentDetail from "./pages/teacher/TeacherStudentDetail";
 import ChooseStarterPet from "./pages/student/ChooseStarterPet";
 import StudentBattle from "./pages/student/StudentBattle";
+import Settings from "./pages/Settings";
 
 function App() {
   return (
@@ -25,6 +26,8 @@ function App() {
       <Routes>
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
+        {/* Both roles: no role prop, so any signed-in user reaches it. */}
+        <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>}/>
         <Route path="/student" element={<ProtectedRoute role="student"> <StudentDashboard /> </ProtectedRoute>}/>
         <Route path="/teacher" element={<ProtectedRoute role="teacher"> <TeacherDashboard /> </ProtectedRoute>}/>
         <Route path="/teacher/classrooms/new" element={<ProtectedRoute role="teacher"> <CreateClassroom /> </ProtectedRoute>}/>
@@ -32,7 +35,7 @@ function App() {
         <Route path="/teacher/classrooms/:id" element={<ProtectedRoute role="teacher"><TeacherClassroomDetails /></ProtectedRoute>}/>
         <Route path="/teacher/classrooms/:id/insights" element={<ProtectedRoute role="teacher"><ClassroomInsights /></ProtectedRoute>}/>
         <Route path="/teacher/classrooms/:id/settings" element={<ProtectedRoute role="teacher"><ClassroomSettings /></ProtectedRoute>}/>
-        <Route path="/teacher/classrooms/:id/students" element={<TeacherStudentOverview />}/>
+        <Route path="/teacher/classrooms/:id/students" element={<ProtectedRoute role="teacher"><TeacherStudentOverview /></ProtectedRoute>}/>
         <Route path="/teacher/classrooms/:id/students/:studentId" element={<ProtectedRoute role="teacher"><TeacherStudentDetail /></ProtectedRoute>}/>
         <Route path="/student/choose-starter" element={<ProtectedRoute role="student"><ChooseStarterPet /></ProtectedRoute>}/>
         <Route path="/student/pet" element={<ProtectedRoute role="student"><StudentPet /></ProtectedRoute>}/>

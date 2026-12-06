@@ -20,6 +20,68 @@ export default function TeacherStudentDetail() {
     const [nameInput, setNameInput] = useState("");
     const [nameError, setNameError] = useState("");
 
+    const [editingProfile, setEditingProfile] = useState(false);
+    const [profileName, setProfileName] = useState("");
+    const [profileUsername, setProfileUsername] = useState("");
+    const [profileError, setProfileError] = useState("");
+    const [savingProfile, setSavingProfile] = useState(false);
+
+    const [confirmingReset, setConfirmingReset] = useState(false);
+    const [resetting, setResetting] = useState(false);
+    const [tempPassword, setTempPassword] = useState("");
+    const [copied, setCopied] = useState(false);
+
+    const handleResetPassword = async () => {
+        setResetting(true);
+        setError("");
+
+        try {
+            const res = await api.patch(
+                `/api/classrooms/${id}/students/${studentId}/password`
+            );
+
+            setTempPassword(res.data.tempPassword);
+            setConfirmingReset(false);
+            setCopied(false);
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to reset password.");
+            setConfirmingReset(false);
+        } finally {
+            setResetting(false);
+        }
+    };
+
+    // Clipboard access can be blocked or unavailable over plain http, so the
+    // password stays on screen to be read out rather than relying on this.
+    const copyPassword = async () => {
+        try {
+            await navigator.clipboard.writeText(tempPassword);
+            setCopied(true);
+        } catch {
+            setCopied(false);
+        }
+    };
+
+    const modalOpen = confirmingReset || Boolean(tempPassword);
+
+    // Escape closes the confirm step, but never the revealed password: that
+    // value cannot be shown again, so it takes a deliberate Done.
+    useEffect(() => {
+        if (!modalOpen) return;
+
+        const onKeyDown = (e) => {
+            if (e.key === "Escape" && confirmingReset && !resetting) setConfirmingReset(false);
+        };
+
+        document.addEventListener("keydown", onKeyDown);
+        document.body.style.overflow = "hidden";
+
+        return () => {
+            document.removeEventListener("keydown", onKeyDown);
+            document.body.style.overflow = "";
+        };
+    }, [modalOpen, confirmingReset, resetting]);
+
     const fetchStudent = async () => {
         try {
             const res = await api.get(`/api/classrooms/${id}/students/${studentId}`);
@@ -105,10 +167,41 @@ export default function TeacherStudentDetail() {
         return "#c0392b";
     };
 
+    const openProfileEdit = () => {
+        setProfileName(data.student.name);
+        setProfileUsername(data.student.username || "");
+        setProfileError("");
+        setEditingProfile(true);
+    };
+
+    const handleProfileSave = async () => {
+        setSavingProfile(true);
+        setProfileError("");
+
+        try {
+            await api.patch(`/api/classrooms/${id}/students/${studentId}/profile`, {
+                name: profileName,
+                username: profileUsername,
+            });
+
+            setEditingProfile(false);
+            await fetchStudent();
+        } catch (err) {
+            setProfileError(err.response?.data?.message || "Failed to update student.");
+        } finally {
+            setSavingProfile(false);
+        }
+    };
+
+
     if (loading) return <div className="container py-4"><p>Loading student...</p></div>;
     if (!data) return <div className="container py-4"><div className="alert alert-danger">{error}</div></div>;
 
     const { student, studentLevel, pets, classroom } = data;
+
+    // Below the guards above: `data` is null on the first render.
+    const usernameChanged =
+        profileUsername.trim().toLowerCase() !== (student.username || "").toLowerCase();
 
     return (
         <div className="container py-4">
@@ -121,12 +214,240 @@ export default function TeacherStudentDetail() {
                     </p>
                 </div>
 
-                <Link to={`/teacher/classrooms/${id}/students`} className="btn btn-outline-secondary">
-                    Back to {classroom.name}
-                </Link>
+                <div className="d-flex gap-2 flex-shrink-0">
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={openProfileEdit}
+                    >
+                        <i className="bi bi-pencil me-1" aria-hidden="true" />
+                        Edit Details
+                    </button>
+
+                    <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={() => setConfirmingReset(true)}
+                    >
+                        <i className="bi bi-key me-1" aria-hidden="true" />
+                        Reset Password
+                    </button>
+
+                    <Link to={`/teacher/classrooms/${id}/students`} className="btn btn-outline-secondary">
+                        Back to {classroom.name}
+                    </Link>
+                </div>
             </div>
 
             {error && <div className="alert alert-danger">{error}</div>}
+
+            {editingProfile && (
+                <>
+                    <div
+                        className="modal fade show d-block"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="edit-student-title"
+                        onMouseDown={(e) => {
+                            if (e.target === e.currentTarget && !savingProfile) {
+                                setEditingProfile(false);
+                            }
+                        }}
+                    >
+                        <div className="modal-dialog modal-dialog-centered">
+                            <div className="modal-content">
+                                <div className="modal-header">
+                                    <h5 className="modal-title" id="edit-student-title">
+                                        Edit Student Details
+                                    </h5>
+                                </div>
+
+                                <div className="modal-body">
+                                    {profileError && (
+                                        <div className="alert alert-danger">{profileError}</div>
+                                    )}
+
+                                    <div className="mb-3">
+                                        <label className="form-label" htmlFor="student-name">
+                                            Name
+                                        </label>
+                                        <input
+                                            id="student-name"
+                                            className="form-control"
+                                            value={profileName}
+                                            onChange={(e) => setProfileName(e.target.value)}
+                                            maxLength={40}
+                                            aria-describedby="student-name-help"
+                                            autoFocus
+                                        />
+                                        <div id="student-name-help" className="form-text">
+                                            First name and last initial, e.g. Ava S.
+                                        </div>
+                                    </div>
+
+                                    <div className="mb-2">
+                                        <label className="form-label" htmlFor="student-username">
+                                            Username
+                                        </label>
+                                        <input
+                                            id="student-username"
+                                            className="form-control"
+                                            value={profileUsername}
+                                            onChange={(e) => setProfileUsername(e.target.value)}
+                                            maxLength={20}
+                                            aria-describedby="student-username-help"
+                                        />
+                                        <div id="student-username-help" className="form-text">
+                                            Letters, numbers, and . _ or - only. Saved in lower case.
+                                        </div>
+                                    </div>
+
+                                    {/* Changing this changes how the student signs
+                                        in, so it cannot be a silent edit. */}
+                                    {usernameChanged && (
+                                        <div className="alert alert-warning mb-0 py-2 small">
+                                            This changes how {student.name} signs in. Tell them
+                                            their new username, or they will not be able to log in.
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="modal-footer">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={() => setEditingProfile(false)}
+                                        disabled={savingProfile}
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary"
+                                        onClick={handleProfileSave}
+                                        disabled={savingProfile || !profileName.trim()}
+                                    >
+                                        {savingProfile ? "Saving..." : "Save"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="modal-backdrop fade show" />
+                </>
+            )}
+
+            {/* Bootstrap's JS bundle isn't loaded, so the modal is driven by
+                state and its CSS classes rather than by Modal.show(). */}
+            {modalOpen && (
+                <>
+                    <div
+                        className="modal fade show d-block"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="reset-password-title"
+                        onMouseDown={(e) => {
+                            // Backdrop click cancels, but only before the password
+                            // exists -- a stray click must not discard it.
+                            if (e.target === e.currentTarget && confirmingReset && !resetting) {
+                                setConfirmingReset(false);
+                            }
+                        }}
+                    >
+                        <div className="modal-dialog modal-dialog-centered">
+                            <div className="modal-content">
+                                {confirmingReset ? (
+                                    <>
+                                        <div className="modal-header">
+                                            <h5 className="modal-title" id="reset-password-title">
+                                                Reset password
+                                            </h5>
+                                        </div>
+
+                                        <div className="modal-body">
+                                            <p className="mb-0">
+                                                Reset the password for <strong>{student.name}</strong>?
+                                                Their current password stops working straight away,
+                                                and you will need to give them the new one.
+                                            </p>
+                                        </div>
+
+                                        <div className="modal-footer">
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline-secondary"
+                                                onClick={() => setConfirmingReset(false)}
+                                                disabled={resetting}
+                                            >
+                                                Cancel
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-primary"
+                                                onClick={handleResetPassword}
+                                                disabled={resetting}
+                                                autoFocus
+                                            >
+                                                {resetting ? "Resetting..." : "Reset password"}
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="modal-header">
+                                            <h5 className="modal-title" id="reset-password-title">
+                                                New password for {student.name}
+                                            </h5>
+                                        </div>
+
+                                        <div className="modal-body text-center">
+                                            <div className="d-flex align-items-center justify-content-center gap-2 mb-3">
+                                                <code className="fs-4 px-3 py-2 bg-white border rounded">
+                                                    {tempPassword}
+                                                </code>
+
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-outline-secondary"
+                                                    onClick={copyPassword}
+                                                >
+                                                    <i
+                                                        className={`bi ${copied ? "bi-check2" : "bi-clipboard"} me-1`}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {copied ? "Copied" : "Copy"}
+                                                </button>
+                                            </div>
+
+                                            <p className="text-muted small mb-0">
+                                                Copy or write this down now — it is not stored
+                                                anywhere and cannot be shown again. You can always
+                                                reset it a second time.
+                                            </p>
+                                        </div>
+
+                                        <div className="modal-footer">
+                                            <button
+                                                type="button"
+                                                className="btn btn-primary"
+                                                onClick={() => setTempPassword("")}
+                                                autoFocus
+                                            >
+                                                Done
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="modal-backdrop fade show" />
+                </>
+            )}
 
             <h5 className="mb-3">Pets ({pets.length})</h5>
 

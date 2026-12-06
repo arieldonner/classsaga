@@ -28,6 +28,16 @@ export function AuthProvider({ children }) {
         localStorage.removeItem("token");
     };
 
+    // Swaps the token without touching the stored user. Used when a credential
+    // change retires the old token and the server hands back a fresh one, so
+    // changing your own password does not sign you out of your own browser.
+    const updateToken = (tokenData) => {
+        if (!tokenData) return;
+
+        setToken(tokenData);
+        localStorage.setItem("token", tokenData);
+    };
+
     const updateUser = (updatedFields) => {
         setUser((prevUser) => {
             const updatedUser = { ...prevUser, ...updatedFields };
@@ -37,7 +47,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, token, login, logout, updateUser }}>
+        <AuthContext.Provider value={{ user, token, login, logout, updateUser, updateToken }}>
             {children}
         </AuthContext.Provider>
     );

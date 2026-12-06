@@ -534,7 +534,7 @@ router.patch("/:id/rename", protect, async (req, res) => {
         const pet = await Pet.findOneAndUpdate(
             { _id: req.params.id, student: req.user._id },
             { name: name.trim() },
-            { new: true }
+            { returnDocument: "after" }
         );
         if (!pet) {
             return res.status(404).json({ message: "Pet not found." });

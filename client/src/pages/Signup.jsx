@@ -5,6 +5,8 @@ import { useAuth } from "../context/AuthContext";
 
 export default function Signup() {
     const [role, setRole] = useState("student");
+    const [accountKind, setAccountKind] = useState("student");
+    const [accountType, setAccountType] = useState("teacher");
     const [name, setName] = useState("");
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
@@ -20,7 +22,7 @@ export default function Signup() {
         try {
             const payload = 
                 role === "teacher"
-                    ? { role, name, email: identifier, password }
+                    ? { role, name, email: identifier, password, accountType }
                     : { role, name, username: identifier, password};
 
             const res = await api.post("/api/auth/register", payload);
@@ -48,34 +50,46 @@ export default function Signup() {
             </div>
 
 
+            {/* One question, not two: internally the last three are all
+                role "teacher" (identical permissions) with accountType
+                recording which, so no authorization check has to change. */}
             <div className="mb-3">
-            <label className="form-label fw-bold">Account Type:</label>
+            <label className="form-label fw-bold">I am a:</label>
 
-            <div className="form-check">
-                <label className="form-check-label">
-                    <input
-                    className="form-check-input"
-                    type="radio"
-                    name="role"
-                    value="student"
-                    checked={role === "student"}
-                    onChange={(e) => setRole(e.target.value)}
-                    />
-                Student</label>
-            </div>
-
-            <div className="form-check">
-                <label className="form-check-label">
-                    <input
-                    className="form-check-input"
-                    type="radio"
-                    name="role"
-                    value="teacher"
-                    checked={role === "teacher"}
-                    onChange={(e) => setRole(e.target.value)}
-                    />
-                Teacher
-                </label>
+            {/* A 2x2 grid rather than a dropdown: a parent or tutor has to be
+                able to SEE that this product is for them without opening a
+                menu first. Four stacked radios is just too tall here. */}
+            <div className="row g-2">
+            {[
+                { value: "student", label: "Student", role: "student", accountType: "teacher" },
+                { value: "teacher", label: "Teacher", role: "teacher", accountType: "teacher" },
+                { value: "tutor", label: "Tutor", role: "teacher", accountType: "tutor" },
+                { value: "parent", label: "Parent", role: "teacher", accountType: "parent" },
+            ].map((option) => (
+                <div className="col-6" key={option.value}>
+                    <div className="form-check">
+                        <label className="form-check-label">
+                            <input
+                            className="form-check-input"
+                            type="radio"
+                            name="accountKind"
+                            value={option.value}
+                            checked={accountKind === option.value}
+                            onChange={() => {
+                                setAccountKind(option.value);
+                                setRole(option.role);
+                                setAccountType(option.accountType);
+                                // The field below changes meaning between a
+                                // username and an email, so a half-typed
+                                // value would carry into the wrong one.
+                                setIdentifier("");
+                            }}
+                            />
+                            {option.label}
+                        </label>
+                    </div>
+                </div>
+            ))}
             </div>
             </div>
 
@@ -83,11 +97,21 @@ export default function Signup() {
             <div className="mb-3">
                 <input
                 className="form-control"
-                placeholder="Full Name"
+                placeholder={role === "teacher" ? "Full Name" : "First Name and Last Initial"}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                aria-describedby="signup-name-help"
                 required
                 />
+
+                {/* Students are asked for an initial rather than a surname:
+                    it is enough for a teacher to tell two Avas apart, and it
+                    keeps a child's full legal name out of the record. */}
+                {role === "student" && (
+                    <div id="signup-name-help" className="form-text">
+                        For example, Ava S. Your teacher will see this name.
+                    </div>
+                )}
             </div>
 
             <div className="mb-3">
@@ -96,8 +120,15 @@ export default function Signup() {
                 placeholder={role === "teacher" ? "Email" : "Username"}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
+                aria-describedby="signup-identifier-help"
                 required
                 />
+
+                {role === "student" && (
+                    <div id="signup-identifier-help" className="form-text">
+                        This is how you sign in. Letters, numbers, and . _ or - only.
+                    </div>
+                )}
             </div>
 
             <div className="mb-3">

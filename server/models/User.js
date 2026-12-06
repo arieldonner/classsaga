@@ -12,6 +12,9 @@ const userSchema = new mongoose.Schema(
         username: {
             type: String,
             trim: true,
+            // Canonical lowercase: login looks up the lowercased input, so
+            // storing mixed case would make "Wesley" unreachable.
+            lowercase: true,
             unique: true,
             sparse: true,
         },
@@ -38,6 +41,35 @@ const userSchema = new mongoose.Schema(
         points: {
             type: Number,
             default: 0,
+        },
+
+        // What kind of grown-up this is: a classroom teacher, a private
+        // tutor, or a parent. Deliberately NOT part of `role`, which is the
+        // permission boundary -- all three can do exactly the same things, so
+        // widening `role` would mean rewriting every authorization check for
+        // no gain. This drives vocabulary, onboarding and billing instead.
+        accountType: {
+            type: String,
+            enum: ["teacher", "tutor", "parent"],
+            default: "teacher",
+        },
+
+        // Bumped whenever a credential changes, which invalidates every
+        // token issued before it. Without this a password reset leaves any
+        // existing session working until the 7 day expiry -- so resetting
+        // because someone else got in would not actually lock them out.
+        tokenVersion: {
+            type: Number,
+            default: 0,
+        },
+
+        // Species of a pet the student owns, shown as their profile icon.
+        // Stored as species rather than a pet id so it survives the pet being
+        // switched or released. Null means fall back to initials.
+        avatar: {
+            type: String,
+            enum: ["wolfy", "pengu", "snazake", "slimepet", "prickling", "dustbunny", "babydragon", null],
+            default: null,
         },
     },
     { timestamps: true }

@@ -31,4 +31,4 @@ const validatePetName = (raw) => {
     return null;
 };
 
-module.exports = { validatePetName, MAX_LENGTH };
+module.exports = { validatePetName, MAX_LENGTH, matcher };
