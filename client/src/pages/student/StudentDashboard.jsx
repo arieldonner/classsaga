@@ -164,7 +164,7 @@ export default function StudentDashboard() {
             )}
 
             <div className="row g-4 mb-4">
-                <div className="col-md-4">
+                <div className="col-6 col-md-3">
                     <Link to="/student/pet" className="card shadow-sm p-4 text-decoration-none text-dark hover-effect h-100">
                         <div className="d-flex flex-column align-items-center text-center">
                             {pet && <img src={`/assets/pets/${pet.species}.png`} alt={pet.name} style={{ height: "80px", objectFit: "contain" }} />}
@@ -173,7 +173,7 @@ export default function StudentDashboard() {
                         </div>
                     </Link>
                 </div>
-                <div className="col-md-4">
+                <div className="col-6 col-md-3">
                     <Link to="/student/battle" className="card shadow-sm p-4 text-decoration-none text-dark hover-effect h-100">
                         <div className="d-flex flex-column align-items-center text-center">
                             <img src="/assets/monsters/Slime.png" alt="Battle" style={{ height: "80px", objectFit: "contain" }} />
@@ -182,12 +182,23 @@ export default function StudentDashboard() {
                         </div>
                     </Link>
                 </div>
-                <div className="col-md-4">
+                <div className="col-6 col-md-3">
                     <Link to="/student/shop" className="card shadow-sm p-4 text-decoration-none text-dark hover-effect h-100">
                         <div className="d-flex flex-column align-items-center text-center">
                             <img src="/assets/items/Quin.png" alt="Shop" style={{ height: "80px", objectFit: "contain" }} />
                             <h5 className="mt-2 mb-1">Shop</h5>
                             <p className="text-muted mb-0">Spend your points on items!</p>
+                        </div>
+                    </Link>
+                </div>
+                <div className="col-6 col-md-3">
+                    <Link to="/student/achievements" className="card shadow-sm p-4 text-decoration-none text-dark hover-effect h-100">
+                        <div className="d-flex flex-column align-items-center text-center">
+                            <div className="d-flex align-items-center justify-content-center" style={{ height: "80px" }}>
+                                <i className="bi bi-trophy-fill icon-outlined" style={{ fontSize: "3.25rem", color: "var(--color-amber)", "--icon-outline-width": "7px" }} aria-hidden="true" />
+                            </div>
+                            <h5 className="mt-2 mb-1">Achievements</h5>
+                            <p className="text-muted mb-0">See what you've unlocked!</p>
                         </div>
                     </Link>
                 </div>

@@ -27,6 +27,15 @@ const dailyCareLogSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+
+        // The booleans above gate the ONE free action of each kind per day, so
+        // they cap at 3 and ignore premium (paid) care entirely. These count
+        // every action, free or paid, which is what "care for your pet N times"
+        // actually means. Logs written before these existed have no value here,
+        // so readers fall back to the booleans.
+        feedCount: { type: Number, default: 0 },
+        playCount: { type: Number, default: 0 },
+        brushCount: { type: Number, default: 0 },
     },
     { timestamps: true }
 );

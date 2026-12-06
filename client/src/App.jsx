@@ -18,11 +18,15 @@ import TeacherStudentDetail from "./pages/teacher/TeacherStudentDetail";
 import ChooseStarterPet from "./pages/student/ChooseStarterPet";
 import StudentBattle from "./pages/student/StudentBattle";
 import Settings from "./pages/Settings";
+import Achievements from "./pages/student/Achievements";
+import AchievementToasts from "./components/AchievementToasts";
 
 function App() {
   return (
     <BrowserRouter>
       <Navbar />
+      {/* Outside Routes so unlocks earned on any page still surface. */}
+      <AchievementToasts />
       <Routes>
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
@@ -41,6 +45,7 @@ function App() {
         <Route path="/student/pet" element={<ProtectedRoute role="student"><StudentPet /></ProtectedRoute>}/>
         <Route path="/student/shop" element={<ProtectedRoute role="student"><StudentShop /></ProtectedRoute>}/>
         <Route path="/student/battle" element={<ProtectedRoute role="student"><StudentBattle /></ProtectedRoute>}/>
+        <Route path="/student/achievements" element={<ProtectedRoute role="student"><Achievements /></ProtectedRoute>}/>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
