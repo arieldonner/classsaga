@@ -8,6 +8,7 @@ const Pet = require("../models/Pet");
 const PointTransaction = require("../models/PointTransaction");
 const User = require("../models/User");
 const { ACHIEVEMENTS, TIER_NAMES, TIER_COLORS } = require("../config/achievements");
+const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
 
 const MAX_LOG_ENTRIES = 50;
 
@@ -22,7 +23,7 @@ const gatherMetrics = async (studentId) => {
     // raw string here would silently match nothing.
     const sid = new mongoose.Types.ObjectId(String(studentId));
 
-    const [careAgg, pet, battle, itemsOwned, pointAgg] = await Promise.all([
+    const [careAgg, pets, battle, itemsOwned, pointAgg] = await Promise.all([
         // One pass over DailyCareLog feeds three different families.
         DailyCareLog.aggregate([
             { $match: { student: sid } },
@@ -55,7 +56,7 @@ const gatherMetrics = async (studentId) => {
                 },
             },
         ]),
-        Pet.findOne({ student: studentId, isActive: true }).select("level"),
+        Pet.find({ student: studentId }, { level: 1, experience: 1 }).lean(),
         BattleState.findOne({ student: studentId }).select("monsterIndex"),
         InventoryItem.countDocuments({ student: studentId, quantity: { $gt: 0 } }),
         // Only teacher awards count toward Classroom Star -- login bonuses and
@@ -68,11 +69,16 @@ const gatherMetrics = async (studentId) => {
 
     const care = careAgg[0] ?? {};
 
+    // Student level is derived here from the same pets query rather than
+    // calling getStudentLevel(), which would repeat the lookup.
+    const totalXp = pets.reduce((sum, pet) => sum + petLifetimeXp(pet), 0);
+
     return {
         careActions: care.careActions ?? 0,
         perfectDays: care.perfectDays ?? 0,
         activeDays: care.activeDays ?? 0,
-        petLevel: pet?.level ?? 0,
+        studentLevel: levelFromTotalXp(totalXp).level,
+        petsOwned: pets.length,
         monsterIndex: battle?.monsterIndex ?? 0,
         itemsOwned,
         pointsEarned: pointAgg[0]?.total ?? 0,

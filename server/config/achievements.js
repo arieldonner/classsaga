@@ -8,6 +8,13 @@
 // `cosmeticKey` is null everywhere for now because the exclusive art does not
 // exist yet. Gold still pays points. When the art is ready, fill in the key and
 // the engine grants it retroactively to everyone who already earned that tier.
+//
+// RULE: changing a family's METRIC or raising its THRESHOLDS means changing its
+// `key` as well. Earn records are permanent and are matched by key, so editing
+// criteria in place leaves old earns wearing the new label -- a student who met
+// the old bar shows as having met one they never saw. A new key starts the
+// family clean; the orphaned records are simply never read again. Renaming the
+// display `name` alone is always safe.
 
 const ACHIEVEMENTS = [
     {
@@ -35,20 +42,27 @@ const ACHIEVEMENTS = [
         ],
     },
     {
-        key: "growingUp",
+        key: "studentLevel",
         name: "Growing Up",
         icon: "bi-graph-up-arrow",
-        metric: "petLevel",
-        describe: (n) => `Reach level ${n} with your pet`,
+        // Student level, not the ACTIVE pet's level. Reading the active pet
+        // meant buying a new pet and switching to it dropped the metric to 1,
+        // so the progress bar regressed from "18/20" to "1/20". Student level
+        // sums lifetime XP across every pet, and is also what gates the shop.
+        //
+        // Thresholds assume ~35 XP on an active day (3 free care actions at 5,
+        // plus one battle at 20), so roughly one level every three days.
+        metric: "studentLevel",
+        describe: (n) => `Reach student level ${n}`,
         tiers: [
             { threshold: 5, points: 10 },
-            { threshold: 10, points: 25 },
-            { threshold: 20, points: 50, cosmeticKey: null },
+            { threshold: 15, points: 25 },
+            { threshold: 40, points: 50, cosmeticKey: null },
         ],
     },
     {
         key: "collector",
-        name: "Collector",
+        name: "Item Collector",
         icon: "bi-bag-fill",
         metric: "itemsOwned",
         describe: (n) => `Own ${n} different items`,
@@ -56,6 +70,23 @@ const ACHIEVEMENTS = [
             { threshold: 5, points: 10 },
             { threshold: 15, points: 25 },
             { threshold: 30, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "petCollector",
+        name: "Pet Collector",
+        icon: "bi-collection-fill",
+        metric: "petsOwned",
+        describe: (n) => `Own ${n} different pets`,
+        // Gold stops at 6 of the current 7 species on purpose. Tying it to
+        // "all of them" would mean raising the bar every time a species is
+        // added, which makes a completed card read as unfinished. If a
+        // collect-them-all goal is wanted once the roster settles, it belongs
+        // in its own family rather than mutating this one.
+        tiers: [
+            { threshold: 2, points: 10 },
+            { threshold: 4, points: 25 },
+            { threshold: 6, points: 50, cosmeticKey: null },
         ],
     },
     {
