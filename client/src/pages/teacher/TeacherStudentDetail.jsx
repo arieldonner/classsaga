@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import api from "../../api/api";
+import Achievements from "../student/Achievements";
 
 export default function TeacherStudentDetail() {
     const { id, studentId } = useParams();
@@ -543,6 +544,14 @@ export default function TeacherStudentDetail() {
                     ))}
                 </div>
             )}
+
+            <div className="card shadow-sm p-4 mt-4">
+                <h5 className="mb-3">Achievements</h5>
+                {/* Read-only: the teacher endpoint deliberately does not
+                    evaluate, so opening this page cannot consume the student's
+                    own unlock toasts. */}
+                <Achievements studentId={studentId} embedded />
+            </div>
 
             <div className="card shadow-sm p-4 mt-4">
                 <h5 className="mb-3 d-flex align-items-center gap-2">
