@@ -437,3 +437,178 @@ a.text-decoration-none.card:hover {
   color: var(--color-green);
   text-decoration: underline;
 }
+
+/* ---------- Achievements ---------- */
+
+/* A ring whose colour carries the tier. Unearned badges are the same art
+   desaturated rather than a padlock, so the student can see what is coming. */
+.achievement-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  background: var(--color-parchment);
+  flex: 0 0 auto;
+}
+
+/* Unearned badges differ in FORM, not just colour: a dashed, unfilled ring.
+   Desaturating instead would make an unearned bronze badge look exactly like
+   an earned silver one, since silver is already grey. The glyph stays the same
+   so the student can still see what they are working toward. */
+.achievement-badge[data-earned="false"] {
+  border-style: dashed;
+  border-color: var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  opacity: .38;
+}
+
+/* The reward a tier pays out, under its badge. */
+.achievement-tier-reward {
+  margin-top: .25rem;
+  font-size: .7rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-text);
+  opacity: .75;
+}
+
+.achievement-tier-reward[data-earned="false"] {
+  opacity: .45;
+}
+
+.achievement-progress {
+  height: .5rem;
+  background-color: var(--color-border);
+}
+
+.achievement-progress .progress-bar {
+  background-color: var(--color-green);
+}
+
+/* Sits above the reward popup (z-index 1080) so an achievement earned at the
+   same moment as the daily login bonus is not hidden behind its backdrop. */
+.achievement-toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  /* The container spans a column of the screen; only the toasts themselves
+     should swallow clicks. */
+  pointer-events: none;
+}
+
+.achievement-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: min(20rem, calc(100vw - 2rem));
+  padding: .7rem .9rem;
+  text-align: left;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-parchment);
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow: 0 .5rem 1rem rgba(61, 43, 31, .18);
+  animation: achievementToastIn .28s cubic-bezier(.22, .9, .3, 1);
+}
+
+.achievement-toast:hover,
+.achievement-toast:focus-visible {
+  color: var(--color-text);
+  border-color: var(--color-green);
+}
+
+.achievement-toast-body {
+  min-width: 0;
+}
+
+.achievement-toast-title {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.achievement-toast-sub {
+  font-size: .8rem;
+  opacity: .7;
+}
+
+.achievement-toast-summary .achievement-toast-title {
+  color: var(--color-green);
+}
+
+@keyframes achievementToastIn {
+  from { translate: 1.5rem 0; opacity: 0; }
+  to   { translate: 0 0;      opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-toast { animation: none; }
+}
+
+/* Full width along the bottom on phones, where a 20rem card crowds the edge. */
+@media (max-width: 575.98px) {
+  .achievement-toasts {
+    left: 1rem;
+    right: 1rem;
+  }
+
+  .achievement-toast {
+    width: 100%;
+  }
+}
+
+/* Outlines an icon-font glyph. `paint-order: stroke fill` paints the stroke
+   BEHIND the fill, so the outline sits outside the shape instead of eating
+   into it -- without it a centred stroke visibly thins the trophy.
+   Width and colour are variables so each use can tune them: a stroke that
+   reads well on a 52px tile icon is far too heavy at toast size. */
+.icon-outlined {
+  -webkit-text-stroke: var(--icon-outline-width, 3px)
+                       var(--icon-outline-color, #000);
+  paint-order: stroke fill;
+}
+
+/* ---------- Collapsible sections ---------- */
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.collapsible-header:hover {
+  background: var(--color-parchment);
+}
+
+.collapsible-header:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.collapsible-chevron {
+  font-size: .8rem;
+  opacity: .6;
+  transition: rotate 150ms ease-out;
+}
+
+.collapsible-chevron.is-open {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapsible-chevron { transition: none; }
+}

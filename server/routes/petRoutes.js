@@ -143,6 +143,11 @@ router.post("/feed", protect, async (req, res) => {
         const cost = 10;
         let actionType = "free";
 
+        // Math.max covers a log written before the counters existed, where the
+        // boolean is the only record that the free action was already taken.
+        const priorFeeds = log.feedUsed ? Math.max(log.feedCount || 0, 1) : 0;
+        log.feedCount = priorFeeds + 1;
+
         if (!log.feedUsed) {
             log.feedUsed = true;
         } else {
@@ -230,6 +235,11 @@ router.post("/play", protect, async (req, res) => {
         const cost = 10;
         let actionType = "free";
 
+        // Math.max covers a log written before the counters existed, where the
+        // boolean is the only record that the free action was already taken.
+        const priorPlays = log.playUsed ? Math.max(log.playCount || 0, 1) : 0;
+        log.playCount = priorPlays + 1;
+
         if (!log.playUsed) {
             log.playUsed = true;
         } else {
@@ -316,6 +326,11 @@ router.post("/brush", protect, async (req, res) => {
 
         const cost = 10;
         let actionType = "free";
+
+        // Math.max covers a log written before the counters existed, where the
+        // boolean is the only record that the free action was already taken.
+        const priorBrushes = log.brushUsed ? Math.max(log.brushCount || 0, 1) : 0;
+        log.brushCount = priorBrushes + 1;
 
         if (!log.brushUsed) {
             log.brushUsed = true;

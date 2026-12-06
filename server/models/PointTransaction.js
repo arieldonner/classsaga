@@ -28,7 +28,7 @@ const pointTransactionSchema = new mongoose.Schema(
         },
         type: {
             type: String,
-            enum: ["award", "spend", "login"],
+            enum: ["award", "spend", "login", "achievement"],
             default: "award",
         },
         batchId: {
