@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/api";
 import AchievementBadge from "../../components/AchievementBadge";
@@ -15,10 +15,20 @@ const tierTitle = (tier) => {
 // student. Passing studentId switches to the teacher endpoint, which does NOT
 // evaluate -- otherwise a teacher opening this page would create the earn
 // records and the student would never see the toast for what they earned.
-export default function Achievements({ studentId = null, embedded = false }) {
+export default function Achievements({
+    studentId = null,
+    embedded = false,
+    onSummary = null,
+}) {
     const [board, setBoard] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    // Held in a ref and called from the load, rather than fired from an effect
+    // keyed on the callback itself -- an inline arrow from the parent would
+    // otherwise make that effect run every render.
+    const onSummaryRef = useRef(onSummary);
+    onSummaryRef.current = onSummary;
 
     useEffect(() => {
         let cancelled = false;
@@ -30,7 +40,18 @@ export default function Achievements({ studentId = null, embedded = false }) {
                     : "/api/achievements";
 
                 const res = await api.get(url);
-                if (!cancelled) setBoard(res.data.board ?? []);
+                if (cancelled) return;
+
+                const next = res.data.board ?? [];
+                setBoard(next);
+
+                onSummaryRef.current?.({
+                    earned: next.reduce(
+                        (sum, f) => sum + f.tiers.filter((t) => t.earned).length,
+                        0
+                    ),
+                    total: next.reduce((sum, f) => sum + f.tiers.length, 0),
+                });
             } catch (err) {
                 if (!cancelled) {
                     setError(

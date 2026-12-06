@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import api from "../../api/api";
 import Achievements from "../student/Achievements";
+import CollapsibleSection from "../../components/CollapsibleSection";
 
 export default function TeacherStudentDetail() {
     const { id, studentId } = useParams();
+
+    // Reported up by the achievements board so the collapsed header can still
+    // say how many are unlocked.
+    const [achievementSummary, setAchievementSummary] = useState(null);
+    const handleAchievementSummary = useCallback((counts) => {
+        setAchievementSummary(counts);
+    }, []);
 
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -450,8 +458,14 @@ export default function TeacherStudentDetail() {
                 </>
             )}
 
-            <h5 className="mb-3">Pets ({pets.length})</h5>
-
+            {/* Both sections default closed: teachers come to this page to
+                check points, reset a password or fix a name, so the actions
+                belong above the fold. The header carries the summary. */}
+            <CollapsibleSection
+                title="Pets"
+                summary={`${pets.length} ${pets.length === 1 ? "pet" : "pets"}`}
+                storageKey="teacher.studentDetail.pets"
+            >
             {pets.length === 0 ? (
                 <p className="text-muted">This student has no pets yet.</p>
             ) : (
@@ -544,14 +558,26 @@ export default function TeacherStudentDetail() {
                     ))}
                 </div>
             )}
+            </CollapsibleSection>
 
-            <div className="card shadow-sm p-4 mt-4">
-                <h5 className="mb-3">Achievements</h5>
+            <CollapsibleSection
+                title="Achievements"
+                summary={
+                    achievementSummary
+                        ? `${achievementSummary.earned} of ${achievementSummary.total} unlocked`
+                        : null
+                }
+                storageKey="teacher.studentDetail.achievements"
+            >
                 {/* Read-only: the teacher endpoint deliberately does not
                     evaluate, so opening this page cannot consume the student's
                     own unlock toasts. */}
-                <Achievements studentId={studentId} embedded />
-            </div>
+                <Achievements
+                    studentId={studentId}
+                    embedded
+                    onSummary={handleAchievementSummary}
+                />
+            </CollapsibleSection>
 
             <div className="card shadow-sm p-4 mt-4">
                 <h5 className="mb-3 d-flex align-items-center gap-2">

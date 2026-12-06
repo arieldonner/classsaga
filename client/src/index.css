@@ -575,3 +575,40 @@ a.text-decoration-none.card:hover {
                        var(--icon-outline-color, #000);
   paint-order: stroke fill;
 }
+
+/* ---------- Collapsible sections ---------- */
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.collapsible-header:hover {
+  background: var(--color-parchment);
+}
+
+.collapsible-header:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
+.collapsible-chevron {
+  font-size: .8rem;
+  opacity: .6;
+  transition: rotate 150ms ease-out;
+}
+
+.collapsible-chevron.is-open {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapsible-chevron { transition: none; }
+}
