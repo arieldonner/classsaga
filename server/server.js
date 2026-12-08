@@ -11,6 +11,7 @@ const shopRoutes = require("./routes/shopRoutes");
 const inventoryRoutes = require("./routes/inventoryRoutes");
 const battleRoutes = require("./routes/battleRoutes");
 const achievementRoutes = require("./routes/achievementRoutes");
+const trainingRoutes = require("./routes/trainingRoutes");
 const attachAchievements = require("./middleware/attachAchievements");
 
 const app = express();
@@ -35,6 +36,7 @@ app.use("/api/pets", attachAchievements, petRoutes);
 app.use("/api/shop", attachAchievements, shopRoutes);
 app.use("/api/inventory", attachAchievements, inventoryRoutes);
 app.use("/api/battle", attachAchievements, battleRoutes);
+app.use("/api/training", attachAchievements, trainingRoutes);
 app.use("/api/achievements", achievementRoutes);
 
 const PORT = process.env.PORT || 5000;

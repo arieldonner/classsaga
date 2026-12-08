@@ -7,6 +7,18 @@ const shopItemSchema = new mongoose.Schema(
             required: true,
             trim: true,
         },
+        // Stable identifier for items that CODE has to find -- the cake handed
+        // out for a completed training set, exclusive achievement cosmetics.
+        // Looking those up by `name` means renaming an item in the shop
+        // silently breaks the reward that grants it. Sparse: only items the
+        // code reaches for need one.
+        key: {
+            type: String,
+            default: null,
+            trim: true,
+            unique: true,
+            sparse: true,
+        },
         description: {
             type: String,
             default: "",

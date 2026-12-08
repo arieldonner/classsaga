@@ -1,0 +1,131 @@
+/* Mastery grid -- rendered on the student's Training page AND on the
+   teacher's student detail page, so its styles belong with the component
+   rather than with either page. */
+
+.mastery-progress {
+  height: 8px;
+  background: var(--color-panel);
+}
+
+.mastery-progress .progress-bar {
+  background: var(--color-green);
+}
+
+.mastery-grid {
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+
+.mastery-grid th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-align: center;
+  padding: 0 2px;
+}
+
+.mastery-cell {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.mastery-grid-compact .mastery-cell {
+  width: 18px;
+  height: 18px;
+}
+
+.mastery-key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--color-border);
+}
+
+/* Levels read as a single ramp from empty to filled. Unstarted facts are
+   outlined rather than greyed, the same reasoning as the unearned achievement
+   badges: a grey "something" and a grey "nothing" look identical. */
+.mastery-none {
+  background: transparent;
+  border-style: dashed;
+}
+
+.mastery-learning {
+  background: #e8d9bd;
+}
+
+.mastery-solid {
+  background: #a8bf96;
+}
+
+/* The top of the ramp also gets the rare hue on its ring, so a finished fact
+   reads as special without breaking the ordering of the fill. */
+.mastery-automatic {
+  box-shadow: inset 0 0 0 1px var(--color-plum);
+}
+
+.mastery-automatic {
+  background: var(--color-green);
+  border-color: var(--color-green);
+}
+
+.mastery-criteria {
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
+}
+
+.mastery-criteria li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 0.2rem;
+}
+
+.mastery-criteria .mastery-key {
+  flex: 0 0 auto;
+  position: relative;
+  top: 1px;
+}
+
+/* A small nod for an ordinary correct answer. The existing petCelebrate is a
+   1.4s full hop -- fine once, but ten of them in a set is exhausting and
+   turns the pet into a slot machine. Motion stays restrained; the life comes
+   from the two channels being slightly out of step rather than from a bigger
+   squash. */
+@keyframes trainingNod {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  35% {
+    translate: 0 -6px;
+    scale: 0.985 1.02;
+  }
+  70% {
+    translate: 0 0;
+    scale: 1.015 0.985;
+  }
+}
+
+.pet-container.nodding .pet-sprite {
+  animation: trainingNod 0.45s ease-in-out;
+  transform-origin: bottom center;
+}
+
+/* Facts to work on, in the teacher view. Amber rather than grey: grey read as
+   disabled, and this is the most actionable thing on the panel. */
+.mastery-needswork {
+  display: inline-block;
+  background: var(--wash-amber);
+  border: 2px solid var(--color-amber);
+  color: var(--color-amber-ink);
+  border-radius: 8px;
+  padding: 0.1rem 0.45rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}

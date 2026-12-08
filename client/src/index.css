@@ -142,13 +142,72 @@ h1, h2, h3, h4, h5 {
 
 
 
+/* Palette.
+ *
+ * The base stays parchment and ink -- that is the look. What was missing was
+ * accents: with only green and amber, every surface had to be beige, and the
+ * pages read as drab no matter how they were laid out.
+ *
+ * Each accent has a JOB rather than being decoration, so a colour means the
+ * same thing wherever it appears:
+ *
+ *   green   growth  -- XP, correct answers, anything getting bigger
+ *   amber   reward  -- points, gold, prizes, completion stars
+ *   plum    rare    -- mastery, exclusives, the hard-won thing
+ *   rust    energy  -- streaks, combos, fire, battle heat
+ *   teal    skill   -- accuracy and scores. Works as a FILL (a tinted tile
+ *                      with teal-ink digits); was tried as Training's section
+ *                      hue on card edges and headings and did not sit right
+ *                      against the parchment, so those are green. Check it on
+ *                      the page before using it for text or outlines.
+ *
+ * Every value below is measured, not eyeballed. Contrast ratios are against
+ * --color-parchment (cards) and --color-panel (page background):
+ *
+ *   teal #2f6b7a   5.58 : 4.69     plum #6b4a7a   6.78 : 5.70
+ *   rust #9e4228   6.00 : 5.04     green #5a7a4a  4.53 : 3.81
+ *
+ * CAUTION: --color-amber is 2.57:1 on parchment. It is a FILL, not a text
+ * colour -- it fails AA for body text on every surface in this app. Use
+ * --color-amber-ink (5.91:1) whenever the colour has to be read as text. The
+ * `-ink` variants exist for exactly this; the plain ones are for fills,
+ * borders and icons.
+ */
 :root {
   --color-parchment: #fdf6ec;
   --color-border: #d6c2a8;
-  --color-green: #5a7a4a;
-  --color-amber: #c8922a;
   --color-text: #3d2b1f;
   --color-panel: #efe2cf;
+
+  /* Fills, borders, icons. */
+  --color-green: #5a7a4a;
+  --color-amber: #c8922a;
+  --color-teal: #2f6b7a;
+  --color-plum: #6b4a7a;
+  --color-rust: #9e4228;
+
+  /* Text-safe darkenings of the same hues (AA on parchment, panel and their
+     own wash below). */
+  --color-green-ink: #456336;
+  --color-amber-ink: #7d5913;
+  --color-teal-ink: #27616f;
+  --color-plum-ink: #5f3f6e;
+  --color-rust-ink: #9e4228;
+
+  /* Pale washes for panel and tile backgrounds. Body text sits at better than
+     11:1 on all of them. */
+  --wash-green: #eef3e9;
+  --wash-amber: #fdf3dd;
+  --wash-teal: #e7f0f2;
+  --wash-plum: #f1eaf4;
+  --wash-rust: #f9eae5;
+
+  /* Secondary text. Bootstrap's own #6c757d measures 4.37:1 on parchment and
+     3.67:1 on panel -- under AA on both, which is easy to miss because it
+     looks fine. This is a warm grey in the same family, dark enough to pass
+     on both surfaces (5.51:1 and 4.63:1) and slightly browner, which sits
+     better on parchment than Bootstrap's blue-grey did. */
+  --color-muted: #6b6358;
 }
 
 body {
@@ -188,29 +247,42 @@ body {
 }
 
 
+/* Buttons.
+ *
+ * These override Bootstrap's own --bs-btn-* VARIABLES rather than setting
+ * background-color and friends directly, which is how Bootstrap 5.3 expects
+ * to be themed.
+ *
+ * Setting the properties worked for the base and :hover and silently left
+ * everything else blue: focus, :active and :disabled each read their own
+ * variable, all still #0d6efd. That is why a clicked button flashed blue and
+ * kept a blue focus ring -- the green only ever covered two of the six states.
+ * Overriding the variables fixes every state at once, including the focus ring
+ * Bootstrap builds from --bs-btn-focus-shadow-rgb.
+ */
 .btn-primary {
-  background-color: var(--color-green);
-  border-color: #4a6a3a;
-}
-.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
-  background-color: #4a6a3a;
-  border-color: #3a5a2a;
+  --bs-btn-bg: var(--color-green);
+  --bs-btn-border-color: #4a6a3a;
+  --bs-btn-hover-bg: #4a6a3a;
+  --bs-btn-hover-border-color: #3a5a2a;
+  --bs-btn-active-bg: #3a5a2a;
+  --bs-btn-active-border-color: #3a5a2a;
+  --bs-btn-focus-shadow-rgb: 90, 122, 74;
+  --bs-btn-disabled-bg: #a89880;
+  --bs-btn-disabled-border-color: #9a8870;
+  --bs-btn-disabled-color: #fff;
 }
 
 .btn-outline-primary {
-  color: var(--color-green);
-  border-color: var(--color-green);
-}
-.btn-outline-primary:hover {
-  background-color: var(--color-green);
-  border-color: var(--color-green);
-}
-
-.btn-primary:disabled,
-.btn-primary.disabled {
-  background-color: #a89880;
-  border-color: #9a8870;
-  color: white;
+  --bs-btn-color: var(--color-green);
+  --bs-btn-border-color: var(--color-green);
+  --bs-btn-hover-bg: var(--color-green);
+  --bs-btn-hover-border-color: var(--color-green);
+  --bs-btn-active-bg: var(--color-green);
+  --bs-btn-active-border-color: var(--color-green);
+  --bs-btn-focus-shadow-rgb: 90, 122, 74;
+  --bs-btn-disabled-color: var(--color-green);
+  --bs-btn-disabled-border-color: var(--color-border);
 }
 
 

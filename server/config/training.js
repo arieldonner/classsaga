@@ -1,0 +1,278 @@
+// Training (math fact practice) definitions and tunables.
+//
+// The economy here pays for MASTERING A FACT, not for answering a question.
+// There are only 78 commutative multiplication facts in 1-12, so the total
+// reward available is bounded by the curriculum rather than by time spent. That
+// removes the incentive to grind easy problems structurally -- picking the 1s
+// and 2s tables masters them out in minutes, after which they pay the review
+// trickle and nothing more. The daily points cap is a second line of defence,
+// not the primary one.
+//
+// RULE: anything age-sensitive belongs behind a per-student value or a
+// student-selected option, never a constant read straight out of this file.
+// The product has to serve 3rd graders and 7th graders from the same code.
+
+// ---------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------
+
+// Only multiplication is registered for now. The shape is deliberately generic
+// so adding an operation is a new entry here plus art-free UI copy, not a
+// refactor of the generator, the mastery table or the reward path.
+//
+// When subtraction and division are added they must be generated from their
+// INVERSES -- pick the addition/multiplication fact first, then present it
+// backwards (8 x 7 = 56 becomes "56 / 8"). Generating them directly produces
+// remainders and negative answers, which are wrong for early grades. It also
+// means 8 x 7 and 56 / 8 share one mastery record, which is correct: they are
+// the same piece of knowledge.
+const OPERATIONS = {
+    mul: {
+        key: "mul",
+        name: "Multiplication",
+        symbol: "x",
+        // Commutative: 8 x 7 and 7 x 8 are the same fact, so mastery records
+        // are stored with the operands sorted. This halves 144 ordered pairs
+        // to 78 real facts and stops the student being asked to "master" the
+        // same thing twice.
+        commutative: true,
+        // The numbers a student may choose to drill ("just my 8s", "1 to 5").
+        selectable: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        // The other operand is drawn from here regardless of the focus choice.
+        partnerRange: [1, 12],
+        answer: (a, b) => a * b,
+        // How the question reads on screen. Operand order is randomised at
+        // generation time so a focus of [8] is not always "8 x n".
+        format: (a, b) => `${a} x ${b}`,
+    },
+};
+
+const DEFAULT_OPERATION = "mul";
+
+// ---------------------------------------------------------------------------
+// Mastery
+// ---------------------------------------------------------------------------
+
+// A fact climbs these in order. The split between SOLID and AUTOMATIC is the
+// whole point of the feature: an older student can reach the right answer by
+// deriving it (8 x 7 = 8 x 5 + 8 x 2) or counting up, so correctness alone
+// would let them "master" the entire table without gaining any recall speed.
+// Paying again at AUTOMATIC aims the remaining reward at exactly that gap.
+const MASTERY = {
+    UNSEEN: 0,
+    LEARNING: 1,
+    SOLID: 2,     // right 3 times in a row, at any speed
+    AUTOMATIC: 3, // right 3 times in a row, fast
+};
+
+const MASTERY_NAMES = ["Not started", "Learning", "Solid", "Automatic"];
+
+// Consecutive correct answers needed to advance a level.
+const MASTERY_STREAK = 3;
+
+// Consecutive MISSES needed to demote an automatic fact back to solid.
+//
+// Two, not one, because a single wrong answer is as likely to be a typo or a
+// mis-tap as a genuine lapse -- and demoting a fact the student does know, on
+// evidence that weak, is both wrong and discouraging. One slip is forgiven;
+// missing the same fact twice in a row is real. Any correct answer clears the
+// count.
+const DEMOTE_AFTER_MISSES = 2;
+
+// Recall-speed targets, in milliseconds.
+//
+// For typed answers this is measured to the FIRST KEYSTROKE, not to submit:
+// submit time includes typing a two or three digit number, which measures
+// dexterity rather than recall. For multiple choice it is measured to the
+// click, with a longer allowance because reading four options takes time.
+//
+// The defaults are deliberately generous -- they have to be survivable for a
+// 3rd grader, and an unreachable bar is worse than a loose one: a student who
+// never clears it stops trying. Tighten per student once they are clearing it
+// comfortably.
+//
+// Raising or lowering this later is SAFE and non-destructive. A correct answer
+// can only ever raise a fact's level (every branch takes the max of the old
+// level), and demotion needs two consecutive MISSES -- so tightening the bar
+// never revokes an Automatic, a cake or an achievement. It just means the next
+// not-yet-automatic fact has to be answered quicker.
+//
+// 5s is a fluency bar rather than a strict automaticity one: some facts can be
+// derived inside it, by doubling or counting in fives. That is a reasonable
+// place to start for a student still building recall, and the override is how
+// it gets stricter later.
+const RECALL_TARGET_MS = {
+    input: 5000,
+    // Vestigial: multiple choice cannot reach AUTOMATIC, so nothing compares
+    // against this any more. Kept so the mode still reports a coherent target.
+    choice: 6000,
+};
+
+// How long after the first keystroke a typed answer may still be submitted and
+// still count as fast.
+//
+// This closes a hole in measuring to the first keystroke. On its own, that
+// rewards the recall moment correctly -- but it can be gamed by hitting any
+// digit the instant the question appears, thinking for twenty seconds, then
+// clearing it and typing the real answer. The first keystroke was fast; the
+// recall was not. Requiring the submission to land within this window of it
+// makes that impossible, while leaving honest typing of a two or three digit
+// number comfortable room.
+const TYPE_ALLOWANCE_MS = 2500;
+
+// Anything slower than this is thrown away for speed purposes. The student
+// walked off, got interrupted, or lost the thread -- common enough with ADHD
+// that treating it as a slow answer would quietly block mastery forever. The
+// answer still counts for correctness; only the timing is discarded.
+const LATENCY_IGNORE_MS = 30000;
+
+// Single source of truth for "was that fast enough". Everything about recall
+// speed goes through here so it can become self-calibrating later -- deriving
+// the target from the student's own median latency on facts they have already
+// automated would adapt to any grade level with no configuration at all.
+//
+// `student.trainingRecallTargetMs`, when set, is the typed-answer target; the
+// multiple-choice allowance scales with it.
+const recallTargetMs = (mode, student) => {
+    const override = student?.trainingRecallTargetMs;
+
+    if (typeof override === "number" && override > 0) {
+        return mode === "choice" ? override + 1000 : override;
+    }
+
+    return RECALL_TARGET_MS[mode] ?? RECALL_TARGET_MS.input;
+};
+
+// ---------------------------------------------------------------------------
+// Sets and rewards
+// ---------------------------------------------------------------------------
+
+const SET_LENGTH = 10;
+
+// Answer modes, in difficulty order. Multiple choice is a scaffold: with
+// options 54/56/63/72 showing, 8 x 7 can be solved by elimination without
+// recall, so it pays less. Paying MORE for the harder mode is not exploitable,
+// because the exploit direction is always downward -- and mastery-based payment
+// already closes that one.
+// `canReachAutomatic` is the important field here.
+//
+// Multiple choice cannot demonstrate automaticity, so it cannot award it. With
+// four options showing, 8 x 7 can be solved by ELIMINATION -- recognising 56
+// among 54/63/72 is a different skill from retrieving it, and recognition is
+// the easier one. A student could clear the whole table in multiple choice
+// without ever producing a single answer from memory.
+//
+// So multiple choice tops out at SOLID. It stays available as a scaffold, and
+// it never un-earns an Automatic the student already has, but the last step is
+// reserved for typing the answer. That also means the reward item, which now
+// hangs off Automatic, cannot be collected in the easier mode.
+const MODES = {
+    choice: {
+        key: "choice",
+        name: "Multiple choice",
+        xpMultiplier: 1,
+        optionCount: 4,
+        canReachAutomatic: false,
+    },
+    input: {
+        key: "input",
+        name: "Type the answer",
+        xpMultiplier: 1.5,
+        canReachAutomatic: true,
+    },
+};
+
+const DEFAULT_MODE = "input";
+
+// XP is the generous lever. It is not the teacher's currency and cannot be
+// spent, so there is no reason to be stingy with it: a good set on weak facts
+// lands around 40 XP against roughly 35 XP from every other daily source
+// combined. "Math grows your pet faster than anything else" is the intended
+// message.
+const XP = {
+    ADVANCE: 3,          // a correct answer that moved a fact up a level
+    CORRECT: 2,          // a correct answer on a fact still being learned
+    REVIEW: 1,           // a correct answer on an already-automatic fact
+    ACCURACY_BONUS: 10,  // set finished at or above ACCURACY_BONUS_MIN
+};
+
+const ACCURACY_BONUS_MIN = 0.9;
+
+// Points are capped. Paid once per completed SET rather than per question, so
+// what gets rewarded is finishing rather than tapping -- and a set abandoned
+// half way pays no points while still paying all the XP it earned, which
+// matters for a student who runs out of attention mid-set.
+const POINTS_PER_SET = 5;
+const MAX_REWARDED_SETS_PER_DAY = 2;
+
+// => 10 points/day, matching the daily login bonus.
+const MAX_POINTS_PER_DAY = POINTS_PER_SET * MAX_REWARDED_SETS_PER_DAY;
+
+// A consumable handed over each time a fact becomes AUTOMATIC.
+//
+// This closes a loop worth more than the points: math earns food, food feeds
+// the pet, the pet levels. Hanging it off mastery rather than off finishing a
+// set is strictly better, for two reasons:
+//
+//   1. It needs no cap. Mastery is a high-water mark that only moves forward,
+//      so a fact can mint exactly one cake in its lifetime and the lifetime
+//      supply is bounded by the curriculum -- 78 cakes for the whole
+//      multiplication table, and no more, ever. Set completion was repeatable
+//      and had to be capped at 2/day to stop it being farmed.
+//   2. It rewards the thing the feature exists for. Finishing ten questions is
+//      attendance; making 8 x 7 automatic is the actual goal.
+//
+// Referenced by ShopItem.key rather than by name so renaming the item in the
+// shop cannot silently break the reward.
+const MASTERY_REWARD_ITEM_KEY = "cake";
+
+// Plain-language explanation of the mastery ladder, built FROM the constants
+// above rather than written out separately -- otherwise changing
+// MASTERY_STREAK silently leaves the UI telling students a rule that is no
+// longer the rule.
+//
+// The speed bar is given as an approximate number of seconds, not as a
+// countdown. Students should know what the rule is; they should not have a
+// clock ticking at them while they try to remember 8 x 7. Those are different
+// things, and only the second one makes a struggling student stop showing up.
+const masteryCriteria = (student) => {
+    const seconds = Math.floor(recallTargetMs("input", student) / 1000);
+
+    return [
+        { level: MASTERY.UNSEEN, name: MASTERY_NAMES[MASTERY.UNSEEN], how: "You haven't tried this one yet." },
+        { level: MASTERY.LEARNING, name: MASTERY_NAMES[MASTERY.LEARNING], how: "You've started practising this fact." },
+        {
+            level: MASTERY.SOLID,
+            name: MASTERY_NAMES[MASTERY.SOLID],
+            how: `Right ${MASTERY_STREAK} times in a row. You can work it out.`,
+        },
+        {
+            level: MASTERY.AUTOMATIC,
+            name: MASTERY_NAMES[MASTERY.AUTOMATIC],
+            how: `Right ${MASTERY_STREAK} times in a row, each in about ${seconds} seconds or less, with the answer typed in. You just know it.`,
+        },
+    ];
+};
+
+module.exports = {
+    OPERATIONS,
+    masteryCriteria,
+    DEFAULT_OPERATION,
+    MASTERY,
+    MASTERY_NAMES,
+    MASTERY_STREAK,
+    DEMOTE_AFTER_MISSES,
+    TYPE_ALLOWANCE_MS,
+    RECALL_TARGET_MS,
+    LATENCY_IGNORE_MS,
+    recallTargetMs,
+    SET_LENGTH,
+    MODES,
+    DEFAULT_MODE,
+    XP,
+    ACCURACY_BONUS_MIN,
+    POINTS_PER_SET,
+    MAX_REWARDED_SETS_PER_DAY,
+    MAX_POINTS_PER_DAY,
+    MASTERY_REWARD_ITEM_KEY,
+};

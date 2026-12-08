@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import api from "../../api/api";
 import Achievements from "../student/Achievements";
 import CollapsibleSection from "../../components/CollapsibleSection";
+import MasteryGrid from "../../components/MasteryGrid";
 
 export default function TeacherStudentDetail() {
     const { id, studentId } = useParams();
@@ -10,6 +11,7 @@ export default function TeacherStudentDetail() {
     // Reported up by the achievements board so the collapsed header can still
     // say how many are unlocked.
     const [achievementSummary, setAchievementSummary] = useState(null);
+    const [trainingGrid, setTrainingGrid] = useState(null);
     const handleAchievementSummary = useCallback((counts) => {
         setAchievementSummary(counts);
     }, []);
@@ -105,6 +107,24 @@ export default function TeacherStudentDetail() {
     useEffect(() => {
         fetchStudent();
     }, [id, studentId]);
+
+    // The mastery grid. Its own request so a student with no practice yet
+    // (a 404 or an empty grid) cannot block the rest of the page.
+    useEffect(() => {
+        let active = true;
+
+        api.get(`/api/training/student/${studentId}/grid`)
+            .then((res) => {
+                if (active) setTrainingGrid(res.data);
+            })
+            .catch(() => {
+                if (active) setTrainingGrid(null);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [studentId]);
 
     const loadHistory = async (skip = 0) => {
         setLoadingHistory(true);
@@ -558,6 +578,43 @@ export default function TeacherStudentDetail() {
                     ))}
                 </div>
             )}
+            </CollapsibleSection>
+
+            <CollapsibleSection
+                title="Math Facts"
+                summary={
+                    trainingGrid
+                        ? `${trainingGrid.automatic} of ${trainingGrid.total} automatic`
+                        : null
+                }
+                storageKey="teacher.studentDetail.training"
+            >
+                {trainingGrid ? (
+                    <>
+                        <MasteryGrid
+                            grid={trainingGrid}
+                            masteryNames={trainingGrid.masteryNames}
+                            criteria={trainingGrid.masteryCriteria}
+                        />
+
+                        {/* The reason this view is worth more to a teacher than
+                            a question count: it names the facts to work on. */}
+                        {trainingGrid.weakest?.length > 0 && (
+                            <div className="mt-3">
+                                <div className="form-label mb-1">Needs work</div>
+                                <div className="d-flex flex-wrap gap-2">
+                                    {trainingGrid.weakest.map((f) => (
+                                        <span key={`${f.a}:${f.b}`} className="mastery-needswork">
+                                            {f.a} x {f.b}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <p className="text-muted mb-0">No training practice yet.</p>
+                )}
             </CollapsibleSection>
 
             <CollapsibleSection

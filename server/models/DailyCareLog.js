@@ -36,6 +36,26 @@ const dailyCareLogSchema = new mongoose.Schema(
         feedCount: { type: Number, default: 0 },
         playCount: { type: Number, default: 0 },
         brushCount: { type: Number, default: 0 },
+
+        // Training counters live here rather than in their own daily
+        // collection. Despite the name, this document IS the student's record
+        // of a day, and two things fall out of keeping it that way:
+        //
+        //   1. `activeDays` counts these documents, so a day where the student
+        //      only practised math still counts as a day they showed up. A
+        //      separate collection would have made that metric lie.
+        //   2. The achievement metrics pass does not gain a query.
+        //
+        // Counters, never booleans: the care booleans above are exactly the
+        // mistake that capped the Caretaker achievement at 3 actions a day.
+        trainingQuestions: { type: Number, default: 0 },
+        trainingCorrect: { type: Number, default: 0 },
+        trainingSetsCompleted: { type: Number, default: 0 },
+        // Sets that actually paid points, which stops at the daily cap while
+        // trainingSetsCompleted keeps climbing.
+        trainingSetsRewarded: { type: Number, default: 0 },
+        trainingPoints: { type: Number, default: 0 },
+        trainingXp: { type: Number, default: 0 },
     },
     { timestamps: true }
 );

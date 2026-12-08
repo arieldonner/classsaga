@@ -1,0 +1,615 @@
+/* Training -- math fact practice.
+   Restrained on purpose: this has to read as a practice tool for a 7th grader,
+   not a toy for a 6 year old. The reward feeling comes from the pet, the XP
+   and the grid filling in, not from the drill screen shouting. */
+
+.training-drill {
+  min-height: 420px;
+}
+
+.training-progress {
+  height: 8px;
+  background: var(--color-panel);
+}
+
+.training-progress .progress-bar {
+  background: var(--color-green);
+}
+
+/* The question itself is the only large thing on the screen. */
+.training-question {
+  font-size: clamp(2.5rem, 9vw, 4rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+  line-height: 1.1;
+  margin-bottom: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.training-answer-form {
+  max-width: 320px;
+}
+
+.training-answer-input {
+  font-size: 1.75rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The options are the primary target on the screen in this mode, so they are
+   sized like it. They were 420px across the pair with 1.5rem digits, which
+   left them looking like secondary controls next to a question set in 4rem. */
+.training-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  width: 100%;
+  max-width: 560px;
+}
+
+.training-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Scales with the viewport so the tiles stay substantial on a phone, where
+     two columns would otherwise squeeze them back down. */
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  font-weight: 700;
+  min-height: 88px;
+  padding: 0.75rem 0.5rem;
+  border-width: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reserved height so the layout does not jump when feedback appears and the
+   question does not shift under a student mid-answer. */
+.training-feedback {
+  min-height: 150px;
+  margin-top: 1rem;
+}
+
+.training-correct {
+  color: var(--color-green-ink);
+  font-weight: 600;
+}
+
+.training-wrong {
+  color: var(--color-text);
+}
+
+.training-stat {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.training-stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.training-stat-label {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+/* ---- Pet ---------------------------------------------------------------- */
+
+.training-pet img {
+  height: 140px;
+  object-fit: contain;
+}
+
+/* Anchor for the floating XP number and the streak label. */
+.training-pet-stage {
+  position: relative;
+  display: inline-block;
+}
+
+/* Three channels, three elements, three periods -- 5.3s, 3.1s and the
+   reaction. Deliberately not multiples of each other, so they drift in and
+   out of phase and the pet never looks like it is on a metronome. This is
+   where the liveliness comes from; the individual motions stay small. */
+@keyframes trainingSway {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  25% {
+    transform: translateX(-2px) rotate(-0.7deg);
+  }
+  60% {
+    transform: translateX(2px) rotate(0.7deg);
+  }
+}
+
+@keyframes trainingBreathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  45% {
+    transform: scale(0.994, 1.012);
+  }
+}
+
+/* The turn. Squeezing through near-zero width and expanding again is what
+   makes a facing change read as the pet turning around rather than as the
+   sprite being mirrored. The facing itself swaps in JS at the midpoint. */
+@keyframes trainingTurn {
+  0% {
+    transform: scaleX(1);
+  }
+  48% {
+    transform: scaleX(0.06);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.training-pet-turn.turning {
+  animation: trainingTurn 0.28s ease-in-out;
+}
+
+.training-pet-turn,
+.training-pet-facing {
+  transform-origin: bottom center;
+}
+
+.training-pet-sway {
+  animation: trainingSway 5.3s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.training-pet-breathe {
+  animation: trainingBreathe 3.1s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+/* Middle rung of the reaction ladder: more than the nod, well short of the
+   full petCelebrate hop. Keeps the big one meaningful. */
+@keyframes trainingCheer {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  20% {
+    translate: 0 -12px;
+    scale: 0.97 1.035;
+  }
+  45% {
+    translate: 0 0;
+    scale: 1.03 0.97;
+  }
+  70% {
+    translate: 0 -5px;
+    scale: 0.99 1.01;
+  }
+}
+
+.pet-container.cheering .pet-sprite {
+  animation: trainingCheer 0.7s ease-in-out;
+  transform-origin: bottom center;
+}
+
+/* The XP each answer earned, rising off the pet. */
+@keyframes trainingXpFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -46px);
+  }
+}
+
+.training-xp-float {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  font-weight: 700;
+  color: var(--color-green);
+  text-shadow: 0 1px 0 var(--color-parchment);
+  pointer-events: none;
+  animation: trainingXpFloat 1.1s ease-out forwards;
+}
+
+.training-xp-bar {
+  height: 10px;
+  width: 160px;
+  margin-inline: auto;
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.training-xp-fill {
+  height: 100%;
+  background: var(--color-green);
+  /* Eased so a per-question gain reads as the bar filling rather than as a
+     jump. */
+  transition: width 0.45s ease-out;
+}
+
+.training-xp-text {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Instructions ------------------------------------------------------- */
+
+.training-howto ol {
+  padding-left: 1.2rem;
+}
+
+.training-howto li {
+  margin-bottom: 0.4rem;
+}
+
+/* ---- Gamified surfaces -------------------------------------------------- */
+
+
+/* Combo meter. Three tiers so a long run visibly builds instead of looking
+   the same at 3 as at 12. */
+.training-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 2px solid var(--color-border);
+  background: var(--color-parchment);
+  color: var(--color-muted);
+}
+
+.training-combo.tier-1 {
+  color: var(--color-green-ink);
+  border-color: var(--color-green);
+}
+
+.training-combo.tier-2 {
+  color: var(--color-amber-ink);
+  border-color: var(--color-amber);
+}
+
+.training-combo.tier-3 {
+  color: var(--color-parchment);
+  background: var(--color-rust);
+  border-color: var(--color-rust);
+  /* The only looping emphasis in the drill, and only at the top tier. */
+  animation: comboGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes comboGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(158, 66, 40, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(158, 66, 40, 0.3);
+  }
+}
+
+/* Set progress as pips: how far in, what was missed, what is still ahead --
+   a bar only shows the first of those. */
+.training-pips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.training-pip {
+  width: 100%;
+  max-width: 34px;
+  height: 10px;
+  flex: 1 1 0;
+  border-radius: 999px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  transition: background 0.25s ease-out;
+}
+
+.training-pip.pip-correct {
+  background: var(--color-green);
+  border-color: var(--color-green);
+}
+
+/* A miss is marked, not punished: amber reads as "come back to this", which
+   is literally what happens -- the fact is requeued. Red would read as a
+   score being kept against them. */
+.training-pip.pip-wrong {
+  background: var(--color-amber);
+  border-color: var(--color-amber);
+}
+
+.training-pip.pip-current {
+  background: var(--color-parchment);
+  border-color: var(--color-text);
+  border-width: 2px;
+}
+
+.training-xp-tally {
+  font-weight: 700;
+  color: var(--color-green-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ---- Times table tiles -------------------------------------------------- */
+
+.training-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 8px;
+}
+
+.training-table-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.5rem 0.25rem 0.4rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, border-color 0.12s ease-out;
+}
+
+.training-table-tile:hover {
+  transform: translateY(-2px);
+}
+
+.training-table-tile.selected {
+  border-color: var(--color-green);
+  background: var(--wash-green);
+  box-shadow: inset 0 0 0 2px rgba(90, 122, 74, 0.25);
+}
+
+.training-table-tile.complete {
+  border-color: var(--color-amber);
+}
+
+.training-table-star {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  font-size: 0.85rem;
+  color: var(--color-amber);
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+}
+
+.training-table-number {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.training-table-count {
+  font-size: 0.7rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.training-table-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-panel);
+  overflow: hidden;
+}
+
+.training-table-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-green);
+  transition: width 0.4s ease-out;
+}
+
+/* The set's headline result. Amber because it is the one thing on the summary
+   worth looking at first. */
+.training-earned {
+  background: var(--wash-amber);
+  border: 2px solid var(--color-amber);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.training-earned-title {
+  font-weight: 700;
+  color: var(--color-amber-ink);
+}
+
+.training-earned-title .bi {
+  color: var(--color-amber);
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+}
+
+.training-earned-fact {
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.15rem 0.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The question owns its own card, so it needs no frame of its own -- the
+   previous plaque (gradient, inset highlight, heavy border) was chrome on top
+   of chrome. The card does the containing; this just centres the contents and
+   keeps the panel from collapsing as feedback appears and disappears. */
+.training-question-card {
+  min-height: 300px;
+}
+
+.training-ask {
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.training-ask .training-question {
+  margin-bottom: 0.5rem;
+}
+
+.training-answer-form,
+.training-options {
+  margin-inline: auto;
+}
+
+/* ---- Accents ------------------------------------------------------------ */
+
+/* Each summary stat takes the colour of what it is: the score in teal (skill),
+   then the three rewards in growth, reward and rare. Four hues in one row is
+   what stops the summary -- the payoff screen of the whole feature -- from
+   being four identical beige boxes. */
+.training-stat.accent-green {
+  background: var(--wash-green);
+  border-color: var(--color-green);
+}
+
+.training-stat.accent-green .training-stat-value {
+  color: var(--color-green-ink);
+}
+
+.training-stat.accent-teal {
+  background: var(--wash-teal);
+  border-color: var(--color-teal);
+}
+
+.training-stat.accent-teal .training-stat-value {
+  color: var(--color-teal-ink);
+}
+
+.training-stat.accent-amber {
+  background: var(--wash-amber);
+  border-color: var(--color-amber);
+}
+
+.training-stat.accent-amber .training-stat-value {
+  color: var(--color-amber-ink);
+}
+
+.training-stat.accent-plum {
+  background: var(--wash-plum);
+  border-color: var(--color-plum);
+}
+
+.training-stat.accent-plum .training-stat-value {
+  color: var(--color-plum-ink);
+}
+
+/* A green edge on the instructions card and the question panel: enough to
+   lift them off the parchment without turning every card into a coloured
+   block. */
+.training-howto {
+  border-left: 6px solid var(--color-green) !important;
+}
+
+.training-howto h5 {
+  color: var(--color-green-ink);
+}
+
+.training-question-card {
+  border-top: 5px solid var(--color-green) !important;
+}
+
+.training-table-tile:hover {
+  border-color: var(--color-green);
+}
+
+/* A fact becoming automatic is the moment the whole feature is built around,
+   so it gets its own callout rather than a clause appended to "Correct". It
+   is also where the snack is handed over now, which is worth showing. */
+.training-mastered {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  background: var(--wash-plum);
+  border: 2px solid var(--color-plum);
+  border-radius: 10px;
+  padding: 0.3rem 0.65rem;
+  font-weight: 700;
+  color: var(--color-plum-ink);
+}
+
+.training-mastered > .bi {
+  color: var(--color-amber);
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+}
+
+.training-mastered-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-amber);
+  border-radius: 8px;
+  padding: 0.05rem 0.4rem;
+  color: var(--color-amber-ink);
+}
+
+.training-mastered-item img {
+  height: 22px;
+  object-fit: contain;
+}
+
+/* A fact slipping backwards. Amber, not red -- the same reasoning as the
+   missed pip: this is "come back to this", not a punishment. */
+.training-demoted {
+  background: var(--wash-amber);
+  border: 2px solid var(--color-amber);
+  border-radius: 10px;
+  padding: 0.3rem 0.65rem;
+  color: var(--color-amber-ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+/* Answered options.
+   The result is conveyed by COLOUR, not by fading, so Bootstrap's disabled
+   opacity has to be overridden -- otherwise the marked tiles wash out to the
+   same grey as the ones that were not picked. */
+.training-option:disabled {
+  opacity: 1;
+}
+
+.training-option.option-answer {
+  background: var(--color-green);
+  border-color: var(--color-green);
+  color: var(--color-parchment);
+}
+
+/* A wrong pick is amber, not red: the fact is requeued a few questions later,
+   so this is "come back to this", the same reasoning as the missed pip. */
+.training-option.option-wrong {
+  background: var(--wash-amber);
+  border-color: var(--color-amber);
+  color: var(--color-amber-ink);
+}
+
+.training-option.option-dim {
+  opacity: 0.4;
+}

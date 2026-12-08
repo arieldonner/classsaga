@@ -5,9 +5,12 @@ const BattleState = require("../models/BattleState");
 const DailyCareLog = require("../models/DailyCareLog");
 const InventoryItem = require("../models/InventoryItem");
 const Pet = require("../models/Pet");
+const MathFactMastery = require("../models/MathFactMastery");
 const PointTransaction = require("../models/PointTransaction");
+const TrainingSession = require("../models/TrainingSession");
 const User = require("../models/User");
 const { ACHIEVEMENTS, TIER_NAMES, TIER_COLORS } = require("../config/achievements");
+const { MASTERY } = require("../config/training");
 const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
 
 const MAX_LOG_ENTRIES = 50;
@@ -23,7 +26,7 @@ const gatherMetrics = async (studentId) => {
     // raw string here would silently match nothing.
     const sid = new mongoose.Types.ObjectId(String(studentId));
 
-    const [careAgg, pets, battle, itemsOwned, pointAgg] = await Promise.all([
+    const [careAgg, pets, battle, itemsOwned, pointAgg, factsMastered, perfectSets] = await Promise.all([
         // One pass over DailyCareLog feeds three different families.
         DailyCareLog.aggregate([
             { $match: { student: sid } },
@@ -44,6 +47,7 @@ const gatherMetrics = async (studentId) => {
                             ],
                         },
                     },
+                    trainingQuestions: { $sum: { $ifNull: ["$trainingQuestions", 0] } },
                     perfectDays: {
                         $sum: {
                             $cond: [
@@ -65,6 +69,10 @@ const gatherMetrics = async (studentId) => {
             { $match: { student: sid, type: "award" } },
             { $group: { _id: null, total: { $sum: "$amount" } } },
         ]),
+        // highestLevel, not level: a fact demoted by a later slip must not
+        // contradict an earn record that can never be revoked.
+        MathFactMastery.countDocuments({ student: sid, highestLevel: MASTERY.AUTOMATIC }),
+        TrainingSession.countDocuments({ student: sid, perfect: true }),
     ]);
 
     const care = careAgg[0] ?? {};
@@ -82,6 +90,9 @@ const gatherMetrics = async (studentId) => {
         monsterIndex: battle?.monsterIndex ?? 0,
         itemsOwned,
         pointsEarned: pointAgg[0]?.total ?? 0,
+        trainingQuestions: care.trainingQuestions ?? 0,
+        factsMastered,
+        perfectSets,
     };
 };
 

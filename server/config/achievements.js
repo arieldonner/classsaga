@@ -125,6 +125,53 @@ const ACHIEVEMENTS = [
             { threshold: 1000, points: 50, cosmeticKey: null },
         ],
     },
+    {
+        key: "factsMastered",
+        name: "Times Table",
+        icon: "bi-grid-3x3-gap-fill",
+        metric: "factsMastered",
+        describe: (n) => `Make ${n} math facts automatic`,
+        // Counts facts at AUTOMATIC by their HIGH-WATER MARK, so a later slip
+        // can never contradict an earn record that is permanent.
+        //
+        // Thresholds are deliberately reachable inside multiplication alone
+        // (78 commutative facts in 1-12). Adding addition and division later
+        // only makes this family easier, which is safe -- RAISING a threshold
+        // is what would force a key change.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "questionsAnswered",
+        name: "Practice Makes Perfect",
+        icon: "bi-pencil-fill",
+        metric: "trainingQuestions",
+        describe: (n) => `Answer ${n} training questions`,
+        tiers: [
+            { threshold: 100, points: 10 },
+            { threshold: 500, points: 25 },
+            { threshold: 2000, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "perfectSets",
+        name: "Flawless",
+        icon: "bi-check-circle-fill",
+        metric: "perfectSets",
+        describe: (n) => `Finish ${n} training ${n === 1 ? "set" : "sets"} with no mistakes`,
+        // This replaces the consecutive-day family that was considered and
+        // rejected: some students have no daily access, so a streak would
+        // punish circumstance rather than effort. Quality within a single
+        // sitting is something any student can reach on their own schedule.
+        tiers: [
+            { threshold: 1, points: 10 },
+            { threshold: 10, points: 25 },
+            { threshold: 50, points: 50, cosmeticKey: null },
+        ],
+    },
 ];
 
 const TIER_NAMES = ["Bronze", "Silver", "Gold"];

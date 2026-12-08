@@ -19,6 +19,7 @@ import ChooseStarterPet from "./pages/student/ChooseStarterPet";
 import StudentBattle from "./pages/student/StudentBattle";
 import Settings from "./pages/Settings";
 import Achievements from "./pages/student/Achievements";
+import Training from "./pages/student/Training";
 import AchievementToasts from "./components/AchievementToasts";
 
 function App() {
@@ -46,6 +47,7 @@ function App() {
         <Route path="/student/shop" element={<ProtectedRoute role="student"><StudentShop /></ProtectedRoute>}/>
         <Route path="/student/battle" element={<ProtectedRoute role="student"><StudentBattle /></ProtectedRoute>}/>
         <Route path="/student/achievements" element={<ProtectedRoute role="student"><Achievements /></ProtectedRoute>}/>
+        <Route path="/student/training" element={<ProtectedRoute role="student"><Training /></ProtectedRoute>}/>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
