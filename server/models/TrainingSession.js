@@ -47,6 +47,10 @@ const trainingQuestionSchema = new mongoose.Schema(
         // happens, and it is what the set summary counts.
         itemKey: { type: String, default: null },
 
+        // Beat the plausible-response floor: scored, but paid nothing and
+        // moved no mastery.
+        tooFast: { type: Boolean, default: false },
+
         // Set when this question was requeued after a miss earlier in the set,
         // so the summary can show it as a retry rather than a new fact.
         isRetry: { type: Boolean, default: false },
@@ -84,6 +88,12 @@ const trainingSessionSchema = new mongoose.Schema(
         // atomic update that flips this, so a double-submitted final answer
         // cannot pay twice -- the same pattern as the achievement earn record.
         rewardGranted: { type: Boolean, default: false },
+
+        // Consecutive correct answers in this set, and the longest such run.
+        // Server-side because the streak now decides a bonus -- a number the
+        // client reports is a number the client can invent.
+        streak: { type: Number, default: 0 },
+        bestStreak: { type: Number, default: 0 },
 
         // Set finished with every answer correct. Stored as a flag because
         // "no mistakes" cannot be filtered cheaply over the questions array,

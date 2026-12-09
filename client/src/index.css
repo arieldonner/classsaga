@@ -194,6 +194,12 @@ h1, h2, h3, h4, h5 {
   --color-plum-ink: #5f3f6e;
   --color-rust-ink: #9e4228;
 
+  /* Mastery ramp. Ordered data, so it is one hue getting darker rather than
+     different colours -- see MasteryGrid.css. Tokens because the grid and the
+     times-table tiles both draw it. */
+  --mastery-learning: #e8d9bd;
+  --mastery-solid: #a8bf96;
+
   /* Pale washes for panel and tile backgrounds. Body text sits at better than
      11:1 on all of them. */
   --wash-green: #eef3e9;

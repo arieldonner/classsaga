@@ -53,11 +53,11 @@
 }
 
 .mastery-learning {
-  background: #e8d9bd;
+  background: var(--mastery-learning);
 }
 
 .mastery-solid {
-  background: #a8bf96;
+  background: var(--mastery-solid);
 }
 
 /* The top of the ramp also gets the rare hue on its ring, so a finished fact

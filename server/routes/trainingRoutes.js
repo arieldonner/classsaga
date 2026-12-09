@@ -14,6 +14,9 @@ const {
     DEFAULT_OPERATION,
     MASTERY,
     MASTERY_NAMES,
+    MASTERY_STREAK,
+    MIN_PLAUSIBLE_MS,
+    streakBonusFor,
     MODES,
     DEFAULT_MODE,
     SET_LENGTH,
@@ -308,7 +311,18 @@ router.post("/session/:id/answer", protect, async (req, res) => {
         question.answeredAt = new Date();
         question.levelAfter = result.level;
         question.advanced = result.advanced;
-        question.xpAwarded = result.xp;
+        question.tooFast = result.tooFast;
+
+        // The run of correct answers in this set. A sub-floor tap neither
+        // extends nor breaks it -- it simply does not participate.
+        if (!result.tooFast) {
+            session.streak = correct ? session.streak + 1 : 0;
+            session.bestStreak = Math.max(session.bestStreak, session.streak);
+        }
+
+        const streakBonusXp = result.tooFast ? 0 : streakBonusFor(session.streak);
+
+        question.xpAwarded = result.xp + streakBonusXp;
 
         // The reward item hangs off mastery, not off finishing a set. Firing
         // on `advanced && AUTOMATIC` makes it once-per-fact for free: the
@@ -349,7 +363,7 @@ router.post("/session/:id/answer", protect, async (req, res) => {
         // XP is paid per answer so an abandoned set still keeps what it
         // earned. The activity log is deliberately left alone until the set
         // finishes -- see awardPetXp.
-        const petResult = await awardPetXp(req.user._id, result.xp);
+        const petResult = await awardPetXp(req.user._id, result.xp + streakBonusXp);
 
         await DailyCareLog.findOneAndUpdate(
             { student: req.user._id, dateKey: getTodayDateKey() },
@@ -358,7 +372,7 @@ router.post("/session/:id/answer", protect, async (req, res) => {
                 $inc: {
                     trainingQuestions: 1,
                     trainingCorrect: correct ? 1 : 0,
-                    trainingXp: result.xp,
+                    trainingXp: result.xp + streakBonusXp,
                 },
             },
             { upsert: true }
@@ -371,7 +385,13 @@ router.post("/session/:id/answer", protect, async (req, res) => {
         res.json({
             correct,
             answer: question.answer,
-            xpAwarded: result.xp,
+            xpAwarded: result.xp + streakBonusXp,
+            streakBonusXp,
+            // The streak comes back from the server so the combo meter and the
+            // bonus can never disagree about how long the run is.
+            streak: session.streak,
+            tooFast: result.tooFast,
+            minPlausibleMs: MIN_PLAUSIBLE_MS[session.mode] ?? 0,
             level: result.level,
             levelName: MASTERY_NAMES[result.level],
             levelBeforeName: MASTERY_NAMES[result.levelBefore],
@@ -383,6 +403,17 @@ router.post("/session/:id/answer", protect, async (req, res) => {
             itemAwarded,
             timed: result.timed,
             fast: result.fast,
+            // How close this fact now is to the next rung. Lets the drill say
+            // "one more quick answer and this is Automatic" instead of leaving
+            // the student to infer it from the grid afterwards.
+            remainingForAutomatic:
+                result.canAutomate && result.level < MASTERY.AUTOMATIC
+                    ? Math.max(0, MASTERY_STREAK - result.consecutiveFast)
+                    : null,
+            remainingForSolid:
+                result.level < MASTERY.SOLID
+                    ? Math.max(0, MASTERY_STREAK - result.consecutiveCorrect)
+                    : null,
             requeued: requeuedIndex !== null,
             // The requeue REPLACED a question the client is already holding,
             // so it has to be told. Without this the student would be shown

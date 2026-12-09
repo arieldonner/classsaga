@@ -12,6 +12,7 @@ const {
     MASTERY,
     MASTERY_STREAK,
     DEMOTE_AFTER_MISSES,
+    MIN_PLAUSIBLE_MS,
     TYPE_ALLOWANCE_MS,
     LATENCY_IGNORE_MS,
     recallTargetMs,
@@ -298,6 +299,11 @@ const applyAnswer = async ({ studentId, operation, fact, correct, latencyMs, sub
     const target = recallTargetMs(mode, student);
     const canAutomate = MODES[mode]?.canReachAutomatic ?? true;
 
+    // Below the floor nobody could have read the question. Recorded, scored,
+    // but worth nothing and moving no mastery.
+    const floor = MIN_PLAUSIBLE_MS[mode] ?? 0;
+    const tooFast = typeof latencyMs === "number" && latencyMs >= 0 && latencyMs < floor;
+
     // Either clock running past the walk-away bound discards the timing.
     const total = typeof submitMs === "number" && submitMs >= 0 ? submitMs : latencyMs;
     const timed =
@@ -327,6 +333,31 @@ const applyAnswer = async ({ studentId, operation, fact, correct, latencyMs, sub
 
     const levelBefore = record.level;
 
+    // A tap that beat the floor leaves the record exactly where it was: the
+    // streaks are not advanced, and they are not reset either. Resetting would
+    // punish a student whose finger slipped, and advancing would let guessing
+    // buy mastery.
+    if (tooFast) {
+        await record.save();
+
+        return {
+            correct,
+            tooFast: true,
+            timed: false,
+            fast: false,
+            canAutomate,
+            level: record.level,
+            levelBefore,
+            demoted: false,
+            slipForgiven: false,
+            highestLevel: record.highestLevel,
+            advanced: false,
+            consecutiveFast: record.consecutiveFast,
+            consecutiveCorrect: record.consecutiveCorrect,
+            xp: 0,
+        };
+    }
+
     const next = advanceMastery(
         {
             level: record.level,
@@ -348,6 +379,7 @@ const applyAnswer = async ({ studentId, operation, fact, correct, latencyMs, sub
 
     return {
         correct,
+        tooFast: false,
         timed,
         fast,
         canAutomate,
@@ -361,6 +393,8 @@ const applyAnswer = async ({ studentId, operation, fact, correct, latencyMs, sub
         slipForgiven: !correct && next.level === levelBefore && next.consecutiveMisses > 0,
         highestLevel: next.highestLevel,
         advanced: next.advanced,
+        consecutiveFast: next.consecutiveFast,
+        consecutiveCorrect: next.consecutiveCorrect,
         xp: xpForAnswer({ correct, advanced: next.advanced, highestLevel: next.highestLevel }, mode),
     };
 };
@@ -579,6 +613,8 @@ const completeSet = async ({ session, student, dateKey }) => {
         total: answered.length,
         accuracy,
         perfect,
+        bestStreak: session.bestStreak,
+        tooFastCount: answered.filter((q) => q.tooFast).length,
         advancedCount,
         automaticCount,
         automaticFacts,

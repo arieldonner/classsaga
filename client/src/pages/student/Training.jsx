@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import api from "../../api/api";
+import CollapsibleSection from "../../components/CollapsibleSection";
 import MasteryGrid from "../../components/MasteryGrid";
 import "./Training.css";
 
@@ -21,24 +22,6 @@ import "./Training.css";
 // Correct answers auto-advance. A miss waits for a click, so the right answer
 // is actually read rather than skipped past.
 //
-// The hold has to outlast two things or they get cut off mid-flight: the
-// pet's reaction animation, and the +XP number floating up (1.1s).
-//
-// It also has to be long enough to READ. The hold therefore scales with how
-// much the feedback actually says -- a bare "Correct" needs less time on
-// screen than "Correct - XP +5", and a fact becoming automatic is worth
-// pausing on properly. Keeping the pace brisk matters, but not at the cost of
-// the student never seeing what they earned.
-const CORRECT_HOLD_MS = 900;
-const XP_READ_MS = 300;
-const BIG_MOMENT_HOLD_MS = 1800;
-
-const holdFor = (data) => {
-    if (data.becameAutomatic || data.pet?.leveledUp) return BIG_MOMENT_HOLD_MS;
-
-    return data.xpAwarded > 0 ? CORRECT_HOLD_MS + XP_READ_MS : CORRECT_HOLD_MS;
-};
-
 const Training = () => {
     const [options, setOptions] = useState(null);
     const [phase, setPhase] = useState("setup"); // setup | drill | summary | grid
@@ -67,8 +50,9 @@ const Training = () => {
 
     // Pet
     const [pet, setPet] = useState(null);
-    // "" | nodding | cheering | celebrating -- escalating, so an ordinary
-    // right answer stays small and the big reaction still means something.
+    // "" | nodding | tackling | cheering | celebrating -- escalating, so an
+    // ordinary right answer stays small and the big reaction still means
+    // something. The first two are interchangeable, for variety.
     const [petReaction, setPetReaction] = useState("");
     const [streak, setStreak] = useState(0);
     // Keyed so each gain remounts the floating number and replays it.
@@ -87,7 +71,6 @@ const Training = () => {
     const shownAtRef = useRef(null);
     const firstKeyAtRef = useRef(null);
     const inputRef = useRef(null);
-    const advanceTimerRef = useRef(null);
     // Read by the turn scheduler. A ref rather than the state value so that
     // scheduler does not restart -- and re-randomise its interval -- on every
     // single answer.
@@ -120,10 +103,6 @@ const Training = () => {
             .then((res) => setPet(res.data))
             .catch(() => setPet(null));
     }, [loadOptions, loadGrid]);
-
-    // Clear any pending auto-advance on unmount so a timer cannot fire into
-    // an unmounted component.
-    useEffect(() => () => clearTimeout(advanceTimerRef.current), []);
 
     // The pet turns around now and then.
     //
@@ -184,6 +163,7 @@ const Training = () => {
 
         operation.selectable.forEach((value) => {
             let automatic = 0;
+            let solid = 0;
             let total = 0;
 
             operation.selectable.forEach((partner) => {
@@ -195,9 +175,13 @@ const Training = () => {
 
                 total += 1;
                 if (cell.level >= 3) automatic += 1;
+                else if (cell.level === 2) solid += 1;
             });
 
-            stats[value] = { automatic, total };
+            // Note these overlap across tiles by design: every fact belongs to
+            // TWO tables, so 1x5 counts toward both the 1s and the 5s. The
+            // tiles are per-table progress, not a partition of the 78 facts.
+            stats[value] = { automatic, solid, total };
         });
 
         return stats;
@@ -265,12 +249,29 @@ const Training = () => {
     };
 
     const goToNext = useCallback(() => {
-        clearTimeout(advanceTimerRef.current);
         setFeedback(null);
         setChosen(null);
         setPetReaction("");
         setCursor((c) => c + 1);
     }, []);
+
+    // Leaving the current question, whichever way it went. The last question
+    // of a set leads to the summary instead of to another question.
+    const advance = useCallback(() => {
+        if (!feedback) return;
+
+        if (feedback.finished) {
+            setPhase("summary");
+            setFeedback(null);
+            setChosen(null);
+            setPetReaction("");
+            loadGrid();
+            loadOptions();
+            return;
+        }
+
+        goToNext();
+    }, [feedback, goToNext, loadGrid, loadOptions]);
 
     const submit = async (value) => {
         if (busy || feedback || !question) return;
@@ -334,44 +335,40 @@ const Training = () => {
             // ordinary right answer, a cheer once a run is going, and the big
             // existing celebration reserved for the two things that actually
             // matter: a fact becoming automatic, or a level up.
-            if (data.correct) {
-                const nextStreak = streak + 1;
+            // The run comes from the server now: it decides the streak bonus,
+            // so it cannot be a number this component is keeping on its own.
+            setStreak(data.streak ?? 0);
 
-                setStreak(nextStreak);
-                setPetReaction(
-                    data.becameAutomatic || data.pet?.leveledUp
-                        ? "celebrating"
-                        : nextStreak >= 3
-                            ? "cheering"
-                            : "nodding"
-                );
+            // A tap under the plausible-response floor earns no reaction and
+            // no floating XP, because it earned nothing. The pet staying still
+            // is part of the message.
+            if (data.correct && !data.tooFast) {
+                // Reactions escalate, and the ordinary ones VARY. A pet that
+                // does the identical nod ten times a set stops registering as
+                // a reaction at all, which is most of why it felt boring --
+                // not the size of the motion. The tackle is the pet training:
+                // it is the same thing it does in a battle, which is the point.
+                const big = data.becameAutomatic || data.pet?.leveledUp;
+                const reaction = big
+                    ? "celebrating"
+                    : (data.streak ?? 0) >= 3 && Math.random() < 0.5
+                        ? "cheering"
+                        : Math.random() < 0.35
+                            ? "tackling"
+                            : "nodding";
+
+                setPetReaction(reaction);
 
                 if (data.xpAwarded > 0) {
                     setXpFloat({ id: `${cursor}-${Date.now()}`, amount: data.xpAwarded });
                 }
-            } else {
-                // A miss resets the run but provokes no sad animation. A pet
-                // looking hurt when a student misses a fact turns practice
-                // into something to avoid.
-                setStreak(0);
             }
+            // A miss provokes no sad animation either. A pet looking hurt when
+            // a student misses a fact turns practice into something to avoid.
 
-            const hold = holdFor(data);
-
-            if (data.finished) {
-                setSummary(data.summary);
-                // Let the last answer's feedback land before switching views.
-                advanceTimerRef.current = setTimeout(() => {
-                    setPhase("summary");
-                    setFeedback(null);
-                    setPetReaction("");
-                    loadGrid();
-                    loadOptions();
-                }, data.correct ? hold + 300 : 1200);
-            } else if (data.correct) {
-                // Correct answers do not need acknowledging; a miss does.
-                advanceTimerRef.current = setTimeout(goToNext, hold);
-            }
+            // The last answer's summary is kept ready; the student decides
+            // when to leave the question by pressing Continue.
+            if (data.finished) setSummary(data.summary);
         } catch (err) {
             setError(err.response?.data?.message || "Could not submit that answer.");
         } finally {
@@ -449,7 +446,7 @@ const Training = () => {
 
                 </div>
 
-                <div className="small mt-1">
+                <div className="training-pet-name mt-1">
                     <strong>{pet.name}</strong> • Level {pet.level}
                 </div>
 
@@ -468,42 +465,33 @@ const Training = () => {
 
     const renderSetup = () => (
         <>
-            {/* Nothing here was obvious from the screen alone. Kept short and
-                concrete -- the numbers come from the server so they cannot
-                disagree with what the rewards actually do. */}
-            <div className="card shadow-sm p-4 mb-4 training-howto">
-                <h5 className="mb-3">How training works</h5>
-                <ol className="mb-3">
+            {/* Collapsible, and open by default so it is read once and can
+                then be got out of the way. Deliberately terse: a wall of text
+                on a practice screen is text a kid skips, which is worse than
+                no instructions at all. Anything that needs more explanation is
+                explained in context instead -- a fact slipping back, a slip
+                being forgiven, a day's points running out. */}
+            <CollapsibleSection
+                title="How training works"
+                storageKey="student.training.howto"
+                className="training-howto"
+                defaultOpen
+            >
+                <ul className="training-howto-list mb-0">
+                    <li>Pick your numbers, then answer {options?.setLength ?? 10} questions.</li>
+                    <li>Every right answer gives your pet XP straight away.</li>
                     <li>
-                        Pick the numbers you want to practise, then answer{" "}
-                        {options?.setLength ?? 10} questions.
+                        Make a fact <strong>Automatic</strong> and your pet gets a snack —{" "}
+                        {grid?.total ?? 78} to collect.
                     </li>
                     <li>
-                        Every correct answer gives <strong>{pet?.name ?? "your pet"}</strong> XP
-                        straight away. You can watch the XP bar fill up as you go.
+                        Finish a set for <strong>{options?.rewards?.pointsPerSet ?? 5} points</strong>{" "}
+                        (first {options?.rewards?.maxRewardedSetsPerDay ?? 2} sets each day).
                     </li>
-                    <li>
-                        Finishing a set earns <strong>{options?.rewards?.pointsPerSet ?? 5} points</strong>,
-                        for the first {options?.rewards?.maxRewardedSetsPerDay ?? 2} sets each day.
-                        After that, practice still gives XP.
-                    </li>
-                    <li>
-                        Every time you make a fact <strong>Automatic</strong>, you get a snack for
-                        your pet. There's one for every fact, so there are{" "}
-                        {grid?.total ?? 78} to collect in all.
-                    </li>
-                    <li>
-                        Getting one wrong never costs you points or XP, and one slip won't undo a
-                        fact you've already mastered — it just comes back a few questions later so
-                        you get another go. Miss the same fact twice in a row and it drops from
-                        Automatic back to Solid until you get it quick again.
-                    </li>
-                </ol>
-                <p className="mb-0 text-muted small">
-                    There's no timer on the screen. Answering quickly is how a fact becomes
-                    Automatic, but nothing is ever counted against you for taking your time.
-                </p>
-            </div>
+                    <li>Wrong answers never cost points or XP — the fact just comes back later.</li>
+                    <li>No timer. But answering quickly is how a fact becomes Automatic.</li>
+                </ul>
+            </CollapsibleSection>
 
             <div className="card shadow-sm p-4 mb-4">
                 <h5 className="mb-3">What do you want to practise?</h5>
@@ -515,33 +503,15 @@ const Training = () => {
                     them here means choosing what to practise and seeing where
                     you are weak are the same screen rather than two drab ones. */}
                 <div className="mb-4">
-                    <div className="d-flex justify-content-between align-items-end mb-2">
-                        <div className="form-label mb-0">Pick a times table</div>
-                        <div className="d-flex gap-2">
-                            {weakestTables.length > 0 && (
-                                <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-primary"
-                                    onClick={() => setFocus(weakestTables)}
-                                >
-                                    Practise my weakest
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                className="btn btn-sm btn-outline-secondary"
-                                onClick={() => setFocus([])}
-                            >
-                                Whole table
-                            </button>
-                        </div>
-                    </div>
+                    <div className="form-label mb-2">Pick a times table</div>
 
                     <div className="training-tables">
                         {(operation?.selectable ?? []).map((value) => {
                             const stat = tableStats[value];
-                            const pct = stat?.total ? (stat.automatic / stat.total) * 100 : 0;
-                            const done = stat?.total > 0 && stat.automatic === stat.total;
+                            const total = stat?.total ?? 0;
+                            const autoPct = total ? (stat.automatic / total) * 100 : 0;
+                            const solidPct = total ? (stat.solid / total) * 100 : 0;
+                            const done = total > 0 && stat.automatic === total;
                             const selected = focus.includes(value);
 
                             return (
@@ -552,27 +522,61 @@ const Training = () => {
                                         done ? "complete" : ""
                                     }`}
                                     aria-pressed={selected}
-                                    aria-label={`${value} times table, ${stat?.automatic ?? 0} of ${
-                                        stat?.total ?? 0
-                                    } automatic`}
+                                    aria-label={`${value} times table, ${
+                                        stat?.automatic ?? 0
+                                    } of ${total} automatic, ${stat?.solid ?? 0} more solid`}
+                                    title={`${stat?.automatic ?? 0} automatic, ${
+                                        stat?.solid ?? 0
+                                    } solid, out of ${total} facts`}
                                     onClick={() => toggleFocus(value)}
                                 >
                                     {done && (
                                         <i className="bi bi-star-fill training-table-star" aria-hidden="true" />
                                     )}
                                     <span className="training-table-number">{value}</span>
-                                    <span className="training-table-count">
-                                        {stat?.automatic ?? 0}/{stat?.total ?? 0}
-                                    </span>
+                                    {/* No count text: the bar carries it, and
+                                        the exact numbers are in the tooltip
+                                        and the accessible label. Two segments
+                                        -- automatic in full green, solid
+                                        continuing in the ramp's mid tone --
+                                        because counting only automatic hid 45
+                                        facts of real work on the pilot account
+                                        and told the student they had done
+                                        nothing. */}
                                     <span className="training-table-track" aria-hidden="true">
                                         <span
                                             className="training-table-fill"
-                                            style={{ width: `${pct}%` }}
+                                            style={{ width: `${autoPct}%` }}
+                                        />
+                                        <span
+                                            className="training-table-fill-solid"
+                                            style={{ width: `${solidPct}%` }}
                                         />
                                     </span>
                                 </button>
                             );
                         })}
+                    </div>
+
+                    <div className="training-quickpicks">
+                        {weakestTables.length > 0 && (
+                            <button
+                                type="button"
+                                className="btn btn-outline-primary"
+                                onClick={() => setFocus(weakestTables)}
+                            >
+                                <i className="bi bi-bullseye me-2" aria-hidden="true" />
+                                Practise my weakest ({weakestTables.join(", ")})
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            onClick={() => setFocus([])}
+                        >
+                            <i className="bi bi-grid-3x3 me-2" aria-hidden="true" />
+                            Whole table
+                        </button>
                     </div>
 
                     <div className="text-muted small mt-2">
@@ -704,6 +708,13 @@ const Training = () => {
                                     <div className="text-muted small mb-2">You saw this one earlier.</div>
                                 )}
 
+                                {/* Both answer modes sit in a fixed-height
+                                    area. Without it the panel is as tall as
+                                    whichever mode is in use -- two rows of
+                                    option tiles against a single input row --
+                                    so the card, and the pet card stretched
+                                    beside it, changed size with the mode. */}
+                                <div className="training-answer-area">
                                 {mode === "input" ? (
                                     <form
                                         className="d-flex gap-2 training-answer-form"
@@ -771,19 +782,69 @@ const Training = () => {
                                         })}
                                     </div>
                                 )}
+                                </div>
 
                                 {/* Feedback is factual: right, or wrong with the
                                     answer shown. No commentary either way. */}
                                 <div className="training-feedback" role="status" aria-live="polite">
+                                    {/* Said out loud rather than silently
+                                        dropped. A student who taps through and
+                                        sees nothing happen learns nothing; one
+                                        who is told why learns the rule. */}
+                                    {feedback?.tooFast && (
+                                        <div className="training-toofast">
+                                            Too quick to count — have a proper look at the question.
+                                        </div>
+                                    )}
+
                                     {feedback && feedback.correct && (
-                                        <div>
-                                            <span className="training-correct">
-                                                <i className="bi bi-check-lg" aria-hidden="true" /> Correct
-                                                {feedback.xpAwarded > 0 && ` • XP +${feedback.xpAwarded}`}
-                                            </span>
+                                        <div className="training-feedback-stack">
+                                            {/* A stack, not a block of inline
+                                                content. The pills below are
+                                                inline-level so they used to
+                                                ride up onto the "Correct" line
+                                                whenever it happened to fit. */}
+                                            <div className="training-feedback-row">
+                                                <span className="training-correct">
+                                                    <i className="bi bi-check-lg" aria-hidden="true" /> Correct
+                                                    {feedback.xpAwarded > 0 && ` • XP +${feedback.xpAwarded}`}
+                                                </span>
+
+                                                {/* Speed is what separates
+                                                    Solid from Automatic, and
+                                                    nothing else tells the
+                                                    student an answer was
+                                                    fast. */}
+                                                {feedback.fast && (
+                                                    <span className="training-quick">
+                                                        <i className="bi bi-lightning-charge-fill" aria-hidden="true" />
+                                                        Quick
+                                                    </span>
+                                                )}
+
+                                                {feedback.streakBonusXp > 0 && (
+                                                    <span className="training-streak-bonus">
+                                                        <i className="bi bi-fire" aria-hidden="true" />
+                                                        {feedback.streak} in a row • XP +
+                                                        {feedback.streakBonusXp}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {/* The micro-goal: a fact one
+                                                answer from locking in is a far
+                                                better hook than a grid that
+                                                changes colour later. */}
+                                            {!feedback.becameAutomatic &&
+                                                feedback.remainingForAutomatic === 1 && (
+                                                    <div className="training-nearly">
+                                                        One more quick answer and {question.shownA}{" "}
+                                                        {symbol} {question.shownB} is Automatic
+                                                    </div>
+                                                )}
 
                                             {feedback.becameAutomatic && (
-                                                <div className="training-mastered mt-2">
+                                                <div className="training-mastered">
                                                     <i className="bi bi-star-fill" aria-hidden="true" />
                                                     <span>
                                                         {question.shownA} {symbol} {question.shownB} is now
@@ -806,7 +867,7 @@ const Training = () => {
                                     )}
 
                                     {feedback && !feedback.correct && (
-                                        <div className="training-wrong">
+                                        <div className="training-wrong training-feedback-stack">
                                             <div>
                                                 {question.shownA} {symbol} {question.shownB} ={" "}
                                                 <strong>{feedback.answer}</strong>
@@ -822,7 +883,7 @@ const Training = () => {
                                                 change colour later with no
                                                 explanation. */}
                                             {feedback.demoted && (
-                                                <div className="training-demoted mt-2">
+                                                <div className="training-demoted">
                                                     {question.shownA} {symbol} {question.shownB} slipped
                                                     from {feedback.levelBeforeName} back to{" "}
                                                     {feedback.levelName}. Get it quick three times in a
@@ -835,16 +896,23 @@ const Training = () => {
                                                     Still Automatic — one slip doesn't count against you.
                                                 </div>
                                             )}
-                                            {!feedback.finished && (
-                                                <button
-                                                    className="btn btn-sm btn-secondary mt-2"
-                                                    onClick={goToNext}
-                                                    autoFocus
-                                                >
-                                                    Got it
-                                                </button>
-                                            )}
                                         </div>
+                                    )}
+
+                                    {/* One continue control for every outcome.
+                                        Autofocused, so after typing an answer
+                                        and pressing Enter a second Enter moves
+                                        on -- the keyboard rhythm stays quick
+                                        even though nothing is on a timer. */}
+                                    {feedback && (
+                                        <button
+                                            className="btn btn-primary training-continue"
+                                            onClick={advance}
+                                            autoFocus
+                                        >
+                                            {feedback.finished ? "See results" : "Next question"}
+                                            <i className="bi bi-arrow-right ms-2" aria-hidden="true" />
+                                        </button>
                                     )}
                                 </div>
                             </>
@@ -940,17 +1008,41 @@ const Training = () => {
                         </p>
                     )}
 
+                    {summary.bestStreak > 1 && (
+                        <p className="mb-2">
+                            Best run: <strong>{summary.bestStreak} in a row</strong>.
+                        </p>
+                    )}
+
+                    {summary.tooFastCount > 0 && (
+                        <p className="text-muted mb-2">
+                            {summary.tooFastCount}{" "}
+                            {summary.tooFastCount === 1 ? "answer was" : "answers were"} too quick to
+                            count. Those earn nothing — take a moment to read each question.
+                        </p>
+                    )}
+
                     {summary.perfect && <p className="mb-2">No mistakes in that set.</p>}
                 </>
             ) : (
                 <p className="text-muted">That set is finished.</p>
             )}
 
-            <div className="d-flex gap-2 mt-2">
-                <button className="btn btn-primary" onClick={() => setPhase("setup")}>
+            {/* "Practise again" is the action this screen exists to offer, so
+                it is sized and coloured as such -- the two were the same
+                weight before and both read as footer links. */}
+            <div className="training-summary-actions">
+                <button
+                    className="btn btn-primary training-bigbtn"
+                    onClick={() => setPhase("setup")}
+                >
+                    <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
                     Practise again
                 </button>
-                <Link className="btn btn-outline-secondary" to="/student/dashboard">
+                <Link
+                    className="btn btn-outline-secondary training-bigbtn training-bigbtn-quiet"
+                    to="/student/dashboard"
+                >
                     Back to dashboard
                 </Link>
             </div>

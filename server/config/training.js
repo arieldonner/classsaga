@@ -120,6 +120,43 @@ const RECALL_TARGET_MS = {
 // number comfortable room.
 const TYPE_ALLOWANCE_MS = 2500;
 
+// FLOOR on a plausible answer.
+//
+// Added after watching a real student click straight through a multiple-choice
+// set. Guessing at random is right a quarter of the time, and every one of
+// those paid XP and counted toward mastery -- so three lucky taps in a row
+// could push a fact to Solid that the student could not actually do.
+//
+// Nobody reads a question, reads four options and decides inside 600ms; in
+// typed mode the floor is lower, because a known fact can be struck almost on
+// reflex and the first keystroke is what gets timed. An answer under the floor
+// is recorded and scored, but it pays nothing and moves no mastery -- and the
+// student is told why, since silently ignoring input is worse than refusing
+// it out loud.
+const MIN_PLAUSIBLE_MS = {
+    input: 300,
+    choice: 600,
+};
+
+// Bonus XP for a run of correct answers inside one set, paid as the run
+// reaches each milestone.
+//
+// This is the other half of the anti-clicking fix, and the more important half
+// because it is a carrot. Random guessing in four-option multiple choice
+// reaches a run of five about one time in a thousand, so moving reward from
+// "per correct answer" (which guessing farms at 25%) toward "correct answers
+// in a row" makes paying attention strictly better than tapping -- without
+// taking anything away from a student who is simply wrong sometimes.
+//
+// Capped by arithmetic: a set is 10 questions, so the most any set can pay is
+// the 5 and the 10 milestone together.
+const STREAK_BONUS_XP = {
+    5: 5,
+    10: 15,
+};
+
+const streakBonusFor = (streak) => STREAK_BONUS_XP[streak] ?? 0;
+
 // Anything slower than this is thrown away for speed purposes. The student
 // walked off, got interrupted, or lost the thread -- common enough with ADHD
 // that treating it as a slow answer would quietly block mastery forever. The
@@ -262,6 +299,9 @@ module.exports = {
     MASTERY_NAMES,
     MASTERY_STREAK,
     DEMOTE_AFTER_MISSES,
+    MIN_PLAUSIBLE_MS,
+    STREAK_BONUS_XP,
+    streakBonusFor,
     TYPE_ALLOWANCE_MS,
     RECALL_TARGET_MS,
     LATENCY_IGNORE_MS,

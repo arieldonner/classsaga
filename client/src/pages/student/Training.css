@@ -38,35 +38,44 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The options are the primary target on the screen in this mode, so they are
-   sized like it. They were 420px across the pair with 1.5rem digits, which
-   left them looking like secondary controls next to a question set in 4rem. */
+/* The options are a primary target in this mode, so they are sized like one
+   -- but not so large that they dwarf the question. --option-h is the single
+   dial: the answer area's reserved height is derived from it below, so the two
+   cannot drift apart and leave the panel the wrong size. */
 .training-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: var(--option-gap);
   width: 100%;
-  max-width: 560px;
+  max-width: 480px;
 }
 
 .training-option {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Scales with the viewport so the tiles stay substantial on a phone, where
-     two columns would otherwise squeeze them back down. */
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  /* Scales with the viewport so the tiles do not squeeze down to nothing on a
+     phone, where the two columns get narrow. */
+  font-size: clamp(1.4rem, 5vw, 1.8rem);
   font-weight: 700;
-  min-height: 88px;
-  padding: 0.75rem 0.5rem;
+  min-height: var(--option-h);
+  padding: 0.5rem;
   border-width: 2px;
   font-variant-numeric: tabular-nums;
 }
 
 /* Reserved height so the layout does not jump when feedback appears and the
-   question does not shift under a student mid-answer. */
+   question does not shift under a student mid-answer.
+ *
+ * A centred column, matching the question and the answer controls above it --
+ * the feedback and the continue button are the same column of content, so
+ * they line up on the same axis. */
 .training-feedback {
-  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 215px;
   margin-top: 1rem;
 }
 
@@ -100,8 +109,10 @@
 
 /* ---- Pet ---------------------------------------------------------------- */
 
+/* The pet and its XP bar are the two things the student is actually working
+   for, so they get the room. */
 .training-pet img {
-  height: 140px;
+  height: clamp(150px, 20vw, 210px);
   object-fit: contain;
 }
 
@@ -219,6 +230,7 @@
   position: absolute;
   top: 8%;
   left: 50%;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--color-green);
   text-shadow: 0 1px 0 var(--color-parchment);
@@ -227,8 +239,9 @@
 }
 
 .training-xp-bar {
-  height: 10px;
-  width: 160px;
+  height: 16px;
+  width: 100%;
+  max-width: 240px;
   margin-inline: auto;
   background: var(--color-panel);
   border: 1px solid var(--color-border);
@@ -245,20 +258,16 @@
 }
 
 .training-xp-text {
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 
+.training-pet-name {
+  font-size: 1.05rem;
+}
+
 /* ---- Instructions ------------------------------------------------------- */
-
-.training-howto ol {
-  padding-left: 1.2rem;
-}
-
-.training-howto li {
-  margin-bottom: 0.4rem;
-}
 
 /* ---- Gamified surfaces -------------------------------------------------- */
 
@@ -366,7 +375,7 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 0.5rem 0.25rem 0.4rem;
+  padding: 0.6rem 0.3rem 0.5rem;
   background: var(--color-parchment);
   border: 2px solid var(--color-border);
   border-radius: 10px;
@@ -400,31 +409,36 @@
 }
 
 .training-table-number {
-  font-size: 1.35rem;
+  font-size: 1.6rem;
   font-weight: 700;
   line-height: 1;
 }
 
-.training-table-count {
-  font-size: 0.7rem;
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .training-table-track {
+  display: flex;
   width: 100%;
-  height: 5px;
+  height: 7px;
   border-radius: 999px;
   background: var(--color-panel);
   overflow: hidden;
 }
 
+/* Automatic sits first, solid continues from it: the two read as one bar
+   filling toward the whole table rather than as two competing numbers. */
 .training-table-fill {
   display: block;
   height: 100%;
   background: var(--color-green);
   transition: width 0.4s ease-out;
 }
+
+.training-table-fill-solid {
+  display: block;
+  height: 100%;
+  background: var(--mastery-solid);
+  transition: width 0.4s ease-out;
+}
+
 
 /* The set's headline result. Amber because it is the one thing on the summary
    worth looking at first. */
@@ -524,10 +538,9 @@
    block. */
 .training-howto {
   border-left: 6px solid var(--color-green) !important;
-}
-
-.training-howto h5 {
-  color: var(--color-green-ink);
+  /* CollapsibleSection supplies mt-4 but no bottom margin, and the mb-4 left
+     with the plain card this replaced. */
+  margin-bottom: 1.5rem;
 }
 
 .training-question-card {
@@ -612,4 +625,192 @@
 
 .training-option.option-dim {
   opacity: 0.4;
+}
+
+/* Reserves the taller mode's height -- two rows of option tiles plus the gap
+   between them -- so the question panel is the same size whether the student
+   is typing or picking, and the pet card beside it stops resizing.
+ *
+ * Computed from --option-h rather than hardcoded, so changing the tile size
+ * cannot leave a stale reservation behind. The custom properties are declared
+ * here and inherit down to the tiles. */
+.training-answer-area {
+  --option-h: 68px;
+  --option-gap: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--option-h) * 2 + var(--option-gap));
+}
+
+/* "Quick" -- shown when an answer beat the recall target. The speed rule
+   decides whether a fact can ever become Automatic, so it needs to be visible
+   per answer. Deliberately a badge and not a number: a reading in
+   milliseconds is a stopwatch, which is the thing this screen avoids. */
+.training-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--wash-amber);
+  border: 2px solid var(--color-amber);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-amber-ink);
+}
+
+/* A fact one answer away from Automatic. */
+.training-nearly {
+  display: inline-block;
+  background: var(--wash-plum);
+  border: 2px dashed var(--color-plum);
+  border-radius: 10px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-plum-ink);
+}
+
+/* The pet throws a tackle now and then on a correct answer -- it is training,
+   and this is the move it uses in battle.
+ *
+ * Tuned rather than reused: the battle version lunges 46px across a wide
+ * stage toward a monster, which overshoots the pet card here and looks odd
+ * with nothing to hit. Importing it would also mean this page silently
+ * depending on StudentBattle.css being in the bundle.
+ *
+ * The lunge needs no direction logic: it sits inside .training-pet-facing, so
+ * when the pet has turned around the ancestor's scaleX(-1) mirrors the
+ * translate with it and the pet lunges whichever way it is looking. */
+@keyframes trainingTackle {
+  0% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  22% {
+    translate: -6px 0;
+    scale: 1.04 0.96;
+  }
+  55% {
+    translate: 24px 0;
+    scale: 0.95 1.05;
+  }
+  75% {
+    translate: 15px 0;
+    scale: 1.02 0.98;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+}
+
+.pet-container.tackling .pet-sprite {
+  animation: trainingTackle 0.38s cubic-bezier(0.3, 0.7, 0.4, 1);
+  transform-origin: bottom center;
+}
+
+/* Terse instruction list -- tighter than a default <ul> so six short lines
+   read as a glanceable list rather than a paragraph block. */
+.training-howto-list {
+  padding-left: 1.1rem;
+  margin-bottom: 0;
+}
+
+.training-howto-list li {
+  margin-bottom: 0.25rem;
+}
+
+/* Table shortcuts. These sit under the grid, in the path between choosing and
+   starting, rather than in the top-right corner where they were easy to miss
+   and read as page furniture. */
+.training-quickpicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+/* Feedback lines stack. The badges and callouts are inline-level so that each
+   can size to its own content, which means they need a flex column around
+   them -- otherwise they ride up onto the line above whenever it fits. */
+.training-feedback-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+
+.training-feedback-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Shared sizing for the buttons on the critical path: continue during a set,
+   and "practise again" after one. Both are things a student presses without
+   aiming, so they are deliberately large. */
+.training-bigbtn {
+  min-height: 62px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 0.6rem 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The way out is not the point of the screen, so it keeps the height but
+   steps back in weight. */
+.training-bigbtn-quiet {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+/* Continue is pressed once per question, every question, since it replaced
+   the timer -- full width of the answer column. */
+.training-continue {
+  width: 100%;
+  max-width: 480px;
+  min-height: 62px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  padding: 0.6rem 1.25rem;
+}
+
+.training-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+/* Streak bonus. Rust, the palette's energy hue, matching the combo meter's
+   top tier -- the two are the same idea, one live and one paid. */
+.training-streak-bonus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--wash-rust);
+  border: 2px solid var(--color-rust);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-rust-ink);
+}
+
+/* The refusal. Stated plainly and without colour-coding it as a failure --
+   nothing was lost, it just did not count. */
+.training-toofast {
+  background: var(--color-panel);
+  border: 2px dashed var(--color-border);
+  border-radius: 10px;
+  padding: 0.3rem 0.7rem;
+  font-weight: 600;
+  color: var(--color-text);
 }
