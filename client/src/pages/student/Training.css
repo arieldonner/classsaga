@@ -551,14 +551,17 @@
   color: var(--color-plum-ink);
 }
 
-/* A green edge on the instructions card and the question panel: enough to
-   lift them off the parchment without turning every card into a colored
-   block. */
-.training-howto {
+/* A green edge on the question panel and on BOTH disclosures on the setup
+   screen. The two disclosures are peers -- one configures, one explains -- so
+   they get identical treatment; `.training-picker` was passed as a class and
+   never given a rule, which is why only one of them had the edge.
+ *
+ * No bottom margin on either: CollapsibleSection brings mt-4 and so does the
+ * card after them, so every gap down the page is the same 1.5rem. The extra
+ * margin here dated from when this section was last on the page. */
+.training-howto,
+.training-picker {
   border-left: 6px solid var(--color-green) !important;
-  /* CollapsibleSection supplies mt-4 but no bottom margin, and the mb-4 left
-     with the plain card this replaced. */
-  margin-bottom: 1.5rem;
 }
 
 .training-question-card {

@@ -224,38 +224,53 @@ export default function StudentBattle() {
                                                         };
                                                     })()}
                                                 >
-                                                    <img
-                                                        src={petHurt && hurtSrc.pet ? hurtSrc.pet : `/assets/pets/${pet.species}.png`}
-                                                        alt={pet.name}
-                                                        className="battle-breathe"
-                                                        style={{ maxHeight: "160px", objectFit: "contain", display: "block" }}
-                                                    />
+                                                    {/* The breathing and swaying live on a WRAPPER
+                                                        around the art and the accessories, not on the
+                                                        <img>. On the img alone the pet breathed while
+                                                        anything equipped sat frozen beside it: a CSS
+                                                        animation moves the element it is applied to and
+                                                        its descendants, and the accessory layer was a
+                                                        sibling, not a descendant.
 
+                                                        It wraps the img tightly, so it is the same box
+                                                        the accessory percentages were already resolving
+                                                        against -- placement is unchanged. */}
                                                     <div
-                                                        style={{
-                                                            position: "absolute",
-                                                            inset: 0,
-                                                            // the wrapper mirrors to correct the hurt sprite's facing;
-                                                            // accessories were already correct, so undo it for them
-                                                            transform:
-                                                                petHurt && hurtSrc.pet && pet.hurtAdjust?.flipX
-                                                                    ? "scaleX(-1)"
-                                                                    : "none",
-                                                        }}
+                                                        className="battle-breathe"
+                                                        style={{ position: "relative", display: "block" }}
                                                     >
-                                                        {ACCESSORY_SLOTS.map((slot) => {
-                                                            const item = equipment[slot]?.shopItem;
-                                                            if (!item?.imageKey) return null;
-                                                            return (
-                                                                <img
-                                                                    key={slot}
-                                                                    src={item.imageKey}
-                                                                    alt={item.name}
-                                                                    className="pet-accessory"
-                                                                    style={resolveAccessory(item, pet.animationOffsets, slot)}
-                                                                />
-                                                            );
-                                                        })}
+                                                        <img
+                                                            src={petHurt && hurtSrc.pet ? hurtSrc.pet : `/assets/pets/${pet.species}.png`}
+                                                            alt={pet.name}
+                                                            style={{ maxHeight: "160px", objectFit: "contain", display: "block" }}
+                                                        />
+
+                                                        <div
+                                                            style={{
+                                                                position: "absolute",
+                                                                inset: 0,
+                                                                // the wrapper mirrors to correct the hurt sprite's facing;
+                                                                // accessories were already correct, so undo it for them
+                                                                transform:
+                                                                    petHurt && hurtSrc.pet && pet.hurtAdjust?.flipX
+                                                                        ? "scaleX(-1)"
+                                                                        : "none",
+                                                            }}
+                                                        >
+                                                            {ACCESSORY_SLOTS.map((slot) => {
+                                                                const item = equipment[slot]?.shopItem;
+                                                                if (!item?.imageKey) return null;
+                                                                return (
+                                                                    <img
+                                                                        key={slot}
+                                                                        src={item.imageKey}
+                                                                        alt={item.name}
+                                                                        className="pet-accessory"
+                                                                        style={resolveAccessory(item, pet.animationOffsets, slot)}
+                                                                    />
+                                                                );
+                                                            })}
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>

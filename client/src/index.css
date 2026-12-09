@@ -301,6 +301,63 @@ body {
   border-bottom: 2px solid var(--color-border);
 }
 
+/* ---- Mobile nav -------------------------------------------------------- */
+
+/* Hand-rolled, not Bootstrap's Collapse: React controls className on these
+   nodes and so does Collapse, and whichever renders last wins. */
+.nav-burger {
+  background: none;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.3rem 0.55rem;
+}
+
+.nav-burger:hover,
+.nav-burger:focus-visible {
+  border-color: var(--color-green);
+}
+
+/* From md up it is an ordinary row of links and the toggle is hidden by
+   Bootstrap's own d-md-none. */
+.nav-links {
+  display: flex;
+  gap: 1.5rem;
+}
+
+@media (max-width: 767.98px) {
+  /* Closed: gone entirely. Never wrapped to a second row -- that pushes the
+     whole page down every time a link is added. */
+  .nav-links {
+    display: none;
+  }
+
+  /* Open: a panel under the bar. The navbar is sticky, which is a positioned
+     ancestor, so top:100% anchors to the bottom of the bar. */
+  .nav-links.is-open {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--color-parchment);
+    border-bottom: 2px solid var(--color-border);
+    box-shadow: 0 0.5rem 1rem rgba(61, 43, 31, 0.15);
+  }
+
+  .nav-links.is-open .nav-link {
+    padding: 0.85rem 1rem;
+    border-top: 1px solid var(--color-border);
+    /* A full-width row is a comfortable tap target; a 1.5rem-gapped inline
+       link is not. */
+    font-size: 1.05rem;
+  }
+}
+
 .table {
     color: var(--color-text);
 }
