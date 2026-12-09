@@ -141,7 +141,7 @@ const shuffle = (values) =>
 const buildQuestion = (opDef, mode, fact, { isRetry = false } = {}) => {
     const answer = opDef.answer(fact.a, fact.b);
 
-    // Presentation order is randomised: recall of 8 x 7 should not depend on
+    // Presentation order is randomized: recall of 8 x 7 should not depend on
     // the 8 being on the left.
     const flip = opDef.commutative && Math.random() < 0.5;
 

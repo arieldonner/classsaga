@@ -45,8 +45,8 @@
 }
 
 /* Levels read as a single ramp from empty to filled. Unstarted facts are
-   outlined rather than greyed, the same reasoning as the unearned achievement
-   badges: a grey "something" and a grey "nothing" look identical. */
+   outlined rather than grayed, the same reasoning as the unearned achievement
+   badges: a gray "something" and a gray "nothing" look identical. */
 .mastery-none {
   background: transparent;
   border-style: dashed;
@@ -116,7 +116,7 @@
   transform-origin: bottom center;
 }
 
-/* Facts to work on, in the teacher view. Amber rather than grey: grey read as
+/* Facts to work on, in the teacher view. Amber rather than gray: gray read as
    disabled, and this is the most actionable thing on the panel. */
 .mastery-needswork {
   display: inline-block;

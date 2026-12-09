@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import api from "../../api/api";
 import CollapsibleSection from "../../components/CollapsibleSection";
 import MasteryGrid from "../../components/MasteryGrid";
+import { ACCESSORY_SLOTS, resolveAccessory } from "../../utils/accessories";
 import "./Training.css";
 
 // Practice math facts.
@@ -63,6 +64,9 @@ const Training = () => {
     const [turning, setTurning] = useState(false);
 
     const [grid, setGrid] = useState(null);
+    // What the pet is wearing. The same slot map the pet page uses, so the pet
+    // looks here exactly as it does there.
+    const [equipment, setEquipment] = useState({});
 
     // Latency is measured from when the question was painted. For a typed
     // answer we stop at the FIRST KEYSTROKE, not at submit: submit time
@@ -72,7 +76,7 @@ const Training = () => {
     const firstKeyAtRef = useRef(null);
     const inputRef = useRef(null);
     // Read by the turn scheduler. A ref rather than the state value so that
-    // scheduler does not restart -- and re-randomise its interval -- on every
+    // scheduler does not restart -- and re-randomize its interval -- on every
     // single answer.
     const petReactionRef = useRef("");
 
@@ -102,6 +106,12 @@ const Training = () => {
         api.get("/api/pets/my-pet")
             .then((res) => setPet(res.data))
             .catch(() => setPet(null));
+
+        // Accessories are cosmetic: a failure here must leave the plain pet
+        // rather than break the page.
+        api.get("/api/inventory/equipment")
+            .then((res) => setEquipment(res.data || {}))
+            .catch(() => setEquipment({}));
     }, [loadOptions, loadGrid]);
 
     // The pet turns around now and then.
@@ -110,7 +120,7 @@ const Training = () => {
     // The sprite squeezes to nothing, the facing swaps at the midpoint, and it
     // expands the other way -- which reads as the pet turning to look around.
     //
-    // The interval is re-randomised every time rather than fixed, so the turns
+    // The interval is re-randomized every time rather than fixed, so the turns
     // never fall into a rhythm with the sway and breathe loops. That is the
     // whole point of another channel: it only adds life if it stays out of
     // step with the others.
@@ -188,7 +198,7 @@ const Training = () => {
     }, [grid, operation]);
 
     // The three tables with the most ground left, so "where do I even start"
-    // is one click instead of a judgement call. Tables already finished are
+    // is one click instead of a judgment call. Tables already finished are
     // excluded rather than ranked last.
     const weakestTables = useMemo(
         () =>
@@ -214,7 +224,23 @@ const Training = () => {
         if (mode === "input") inputRef.current?.focus();
     }, [phase, cursor, question, mode]);
 
+    // Pre-select the weakest tables the first time progress loads, so pressing
+    // Start without opening anything practices where the work actually is. A
+    // ref, not state, because this must happen once and never fight a choice
+    // the student has made.
+    const focusTouchedRef = useRef(false);
+
+    useEffect(() => {
+        if (focusTouchedRef.current) return;
+        if (!weakestTables.length) return;
+
+        focusTouchedRef.current = true;
+        setFocus(weakestTables);
+    }, [weakestTables]);
+
     const toggleFocus = (value) => {
+        focusTouchedRef.current = true;
+
         setFocus((prev) =>
             prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value].sort((a, b) => a - b)
         );
@@ -403,10 +429,29 @@ const Training = () => {
 
     const today = options?.today;
     const symbol = operation?.symbol ?? "x";
+    const pointsPerSet = options?.rewards?.pointsPerSet ?? 5;
+
+    const focusLabel =
+        focus.length === 0
+            ? "Every fact"
+            : focus.length === 1
+                ? `Your ${focus[0]}s`
+                : `Your ${focus.slice(0, -1).join("s, ")}s and ${focus[focus.length - 1]}s`;
+
+    const modeLabel =
+        options?.modes?.find((m) => m.key === mode)?.name ?? "";
+
+    const dailyGoalLabel = today
+        ? `${today.setsRewarded} of ${today.pointsMax / pointsPerSet} point-earning sets done today`
+        : "";
+
 
     // -----------------------------------------------------------------------
 
-    const renderPet = () => {
+    // One copy of the pet figure, used by the drill card and by the hero on
+    // the setup screen. `overlay` carries the things only the drill needs, so
+    // the two cannot drift apart as the animation channels get tuned.
+    const renderPet = (overlay = null) => {
         if (!pet) return null;
 
         const xpPerLevel = options?.xpPerLevel ?? 100;
@@ -428,22 +473,47 @@ const Training = () => {
                         <div className="training-pet-facing" style={{ transform: `scaleX(${facing})` }}>
                             <div className="training-pet-sway">
                                 <div className="pet-sprite">
-                                    <img
-                                        className="training-pet-breathe"
-                                        src={`/assets/pets/${pet.species}.png`}
-                                        alt={pet.name}
-                                    />
+                                    {/* The breathing wrapper holds the art AND
+                                        the accessories, so a hat scales with
+                                        the pet instead of drifting against it.
+                                        It also establishes the box the
+                                        accessory percentages resolve against.
+                                        The mirror on an ancestor carries the
+                                        accessories with it, so a bow stays on
+                                        the same ear when the pet turns. */}
+                                    <div className="training-pet-breathe">
+                                        <img
+                                            className="training-pet-art"
+                                            src={`/assets/pets/${pet.species}.png`}
+                                            alt={pet.name}
+                                        />
+
+                                        {ACCESSORY_SLOTS.map((slot) => {
+                                            const item = equipment[slot]?.shopItem;
+
+                                            if (!item?.imageKey) return null;
+
+                                            return (
+                                                <img
+                                                    key={slot}
+                                                    className="training-accessory"
+                                                    src={item.imageKey}
+                                                    alt=""
+                                                    style={resolveAccessory(
+                                                        item,
+                                                        pet.animationOffsets,
+                                                        slot
+                                                    )}
+                                                />
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    {xpFloat && (
-                        <span key={xpFloat.id} className="training-xp-float" aria-hidden="true">
-                            +{xpFloat.amount} XP
-                        </span>
-                    )}
-
+                    {overlay}
                 </div>
 
                 <div className="training-pet-name mt-1">
@@ -465,46 +535,70 @@ const Training = () => {
 
     const renderSetup = () => (
         <>
-            {/* Collapsible, and open by default so it is read once and can
-                then be got out of the way. Deliberately terse: a wall of text
-                on a practice screen is text a kid skips, which is worse than
-                no instructions at all. Anything that needs more explanation is
-                explained in context instead -- a fact slipping back, a slip
-                being forgiven, a day's points running out. */}
+            {/* The hero.
+             *
+             * This screen used to open with two headings, a paragraph list,
+             * twelve tiles and a radio group, and the Start button was the
+             * LAST thing on it. A student arriving at that reads a form. The
+             * pet was not on this page at all -- the one thing he actually
+             * cares about appeared only once a set was already running.
+             *
+             * So: pet, XP, one big button. Everything needed to start is here
+             * and nothing has to be read to do it. */}
+            <div className="card shadow-sm p-4 training-hero">
+                <div className="row g-4 align-items-center">
+                    <div className="col-12 col-sm-5 text-center">{renderPet()}</div>
+
+                    <div className="col-12 col-sm-7">
+                        {/* Today's goal, as pips rather than a sentence. */}
+                        {today && (
+                            <div className="training-daily" aria-label={dailyGoalLabel}>
+                                {Array.from({ length: today.pointsMax / pointsPerSet }).map((_, i) => (
+                                    <i
+                                        key={i}
+                                        className={`bi ${
+                                            i < today.setsRewarded
+                                                ? "bi-star-fill training-daily-done"
+                                                : "bi-star training-daily-todo"
+                                        }`}
+                                        aria-hidden="true"
+                                    />
+                                ))}
+                                <span className="training-daily-text">
+                                    {today.setsRewardableLeft > 0
+                                        ? `${today.setsRewardableLeft} point ${
+                                              today.setsRewardableLeft === 1 ? "set" : "sets"
+                                          } left today`
+                                        : "All of today's points earned"}
+                                </span>
+                            </div>
+                        )}
+
+                        <button
+                            className="btn btn-primary training-start"
+                            onClick={startSet}
+                            disabled={busy}
+                        >
+                            {busy ? "Starting..." : "Start training"}
+                            <i className="bi bi-arrow-right ms-2" aria-hidden="true" />
+                        </button>
+
+                        <div className="training-start-note">
+                            {focusLabel} • {modeLabel}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Everything configurable is behind this. Pressing Start without
+                opening it does the sensible thing. */}
             <CollapsibleSection
-                title="How training works"
-                storageKey="student.training.howto"
-                className="training-howto"
-                defaultOpen
+                title="Change what I practice"
+                summary={focusLabel}
+                storageKey="student.training.picker"
+                className="training-picker"
             >
-                <ul className="training-howto-list mb-0">
-                    <li>Pick your numbers, then answer {options?.setLength ?? 10} questions.</li>
-                    <li>Every right answer gives your pet XP straight away.</li>
-                    <li>
-                        Make a fact <strong>Automatic</strong> and your pet gets a snack —{" "}
-                        {grid?.total ?? 78} to collect.
-                    </li>
-                    <li>
-                        Finish a set for <strong>{options?.rewards?.pointsPerSet ?? 5} points</strong>{" "}
-                        (first {options?.rewards?.maxRewardedSetsPerDay ?? 2} sets each day).
-                    </li>
-                    <li>Wrong answers never cost points or XP — the fact just comes back later.</li>
-                    <li>No timer. But answering quickly is how a fact becomes Automatic.</li>
-                </ul>
-            </CollapsibleSection>
-
-            <div className="card shadow-sm p-4 mb-4">
-                <h5 className="mb-3">What do you want to practise?</h5>
-
-                {/* The number picker IS the progress display.
-                    "78 facts" is not a goal anyone can feel progress toward;
-                    "my 8s, 9 of 12" is. Twelve tables means twelve reachable
-                    sub-goals, each one completable in a sitting, and showing
-                    them here means choosing what to practise and seeing where
-                    you are weak are the same screen rather than two drab ones. */}
                 <div className="mb-4">
-                    <div className="form-label mb-2">Pick a times table</div>
-
                     <div className="training-tables">
                         {(operation?.selectable ?? []).map((value) => {
                             const stat = tableStats[value];
@@ -563,80 +657,107 @@ const Training = () => {
                             <button
                                 type="button"
                                 className="btn btn-outline-primary"
-                                onClick={() => setFocus(weakestTables)}
+                                onClick={() => {
+                                    focusTouchedRef.current = true;
+                                    setFocus(weakestTables);
+                                }}
                             >
                                 <i className="bi bi-bullseye me-2" aria-hidden="true" />
-                                Practise my weakest ({weakestTables.join(", ")})
+                                My weakest ({weakestTables.join(", ")})
                             </button>
                         )}
                         <button
                             type="button"
                             className="btn btn-outline-secondary"
-                            onClick={() => setFocus([])}
+                            onClick={() => {
+                                focusTouchedRef.current = true;
+                                setFocus([]);
+                            }}
                         >
                             <i className="bi bi-grid-3x3 me-2" aria-hidden="true" />
                             Whole table
                         </button>
                     </div>
-
-                    <div className="text-muted small mt-2">
-                        {focus.length === 0
-                            ? "Practising every fact"
-                            : `Practising ${focus.join(", ")}`}
-                    </div>
                 </div>
 
-                <div className="mb-4">
-                    <div className="form-label">How do you want to answer?</div>
+                {/* Two tappable cards, not radio buttons with a sentence of
+                    explanation each. The consequence that matters -- whether a
+                    fact can become Automatic -- is stated as a short line, not
+                    a caveat. */}
+                <div className="training-modes">
                     {(options?.modes ?? []).map((m) => (
-                        <div className="form-check" key={m.key}>
-                            <input
-                                className="form-check-input"
-                                type="radio"
-                                name="training-mode"
-                                id={`mode-${m.key}`}
-                                checked={mode === m.key}
-                                onChange={() => setMode(m.key)}
+                        <button
+                            key={m.key}
+                            type="button"
+                            className={`training-mode-card ${mode === m.key ? "selected" : ""}`}
+                            aria-pressed={mode === m.key}
+                            onClick={() => setMode(m.key)}
+                        >
+                            <i
+                                className={`bi ${
+                                    m.canReachAutomatic ? "bi-keyboard-fill" : "bi-ui-checks-grid"
+                                } training-mode-icon`}
+                                aria-hidden="true"
                             />
-                            <label className="form-check-label" htmlFor={`mode-${m.key}`}>
-                                {m.name}
-                                <span className="text-muted small ms-2">
-                                    {m.canReachAutomatic
-                                        ? "Worth more XP, and the only way to make a fact Automatic"
-                                        : "Easier practice — facts can reach Solid, but not Automatic"}
-                                </span>
-                            </label>
-                        </div>
+                            <span className="training-mode-name">{m.name}</span>
+                            <span className="training-mode-note">
+                                {m.canReachAutomatic ? "Can reach Automatic" : "Up to Solid only"}
+                            </span>
+                        </button>
                     ))}
                 </div>
+            </CollapsibleSection>
 
-                <div className="d-flex align-items-center gap-3">
-                    <button className="btn btn-primary" onClick={startSet} disabled={busy}>
-                        {busy ? "Starting..." : `Start ${options?.defaults?.setLength ?? 10} questions`}
-                    </button>
+            {/* Reference rather than instructions, so it stays closed by
+                default -- but above the grid, not under it. Explaining the
+                three levels AFTER the thing that uses them made no sense to
+                read top to bottom. */}
+            <CollapsibleSection
+                title="How training works"
+                storageKey="student.training.howto"
+                className="training-howto"
+            >
+                <ul className="training-howto-list mb-3">
+                    <li>Pick your numbers, then answer {options?.setLength ?? 10} questions.</li>
+                    <li>Every right answer gives your pet XP straight away.</li>
+                    <li>
+                        Make a fact <strong>Automatic</strong> and your pet gets a snack —{" "}
+                        {grid?.total ?? 78} to collect.
+                    </li>
+                    <li>
+                        Finish a set for <strong>{pointsPerSet} points</strong> (first{" "}
+                        {options?.rewards?.maxRewardedSetsPerDay ?? 2} sets each day).
+                    </li>
+                    <li>Wrong answers never cost points or XP — the fact just comes back later.</li>
+                    <li>No timer. But answering quickly is how a fact becomes Automatic.</li>
+                </ul>
 
-                    {today && (
-                        <span className="text-muted small">
-                            {today.setsRewardableLeft > 0
-                                ? `${today.setsRewardableLeft} point-earning ${
-                                      today.setsRewardableLeft === 1 ? "set" : "sets"
-                                  } left today`
-                                : "Daily points earned — practice still gives XP"}
-                        </span>
-                    )}
-                </div>
-            </div>
+                {options?.masteryCriteria?.length > 0 && (
+                    <ul className="mastery-criteria small mb-0">
+                        {options.masteryCriteria
+                            .filter((c) => c.level > 0)
+                            .map((c) => (
+                                <li key={c.level}>
+                                    <span
+                                        className={`mastery-key mastery-${
+                                            ["none", "learning", "solid", "automatic"][c.level]
+                                        }`}
+                                        aria-hidden="true"
+                                    />
+                                    <strong>{c.name}</strong> — {c.how}
+                                </li>
+                            ))}
+                    </ul>
+                )}
+            </CollapsibleSection>
 
             {grid && (
-                <div className="card shadow-sm p-4">
-                    <h5 className="mb-3">My progress</h5>
-                    <MasteryGrid
-                        grid={grid}
-                        masteryNames={grid.masteryNames}
-                        criteria={grid.masteryCriteria}
-                    />
+                <div className="card shadow-sm p-4 mt-4">
+                    <h5 className="mb-3">My facts</h5>
+                    <MasteryGrid grid={grid} masteryNames={grid.masteryNames} />
                 </div>
             )}
+
         </>
     );
 
@@ -834,7 +955,7 @@ const Training = () => {
                                             {/* The micro-goal: a fact one
                                                 answer from locking in is a far
                                                 better hook than a grid that
-                                                changes colour later. */}
+                                                changes color later. */}
                                             {!feedback.becameAutomatic &&
                                                 feedback.remainingForAutomatic === 1 && (
                                                     <div className="training-nearly">
@@ -880,7 +1001,7 @@ const Training = () => {
 
                                             {/* A fact sliding backwards used to
                                                 be silent -- the grid would just
-                                                change colour later with no
+                                                change color later with no
                                                 explanation. */}
                                             {feedback.demoted && (
                                                 <div className="training-demoted">
@@ -926,7 +1047,17 @@ const Training = () => {
                         did it no favours at this size. */}
                     <div className="col-12 col-md-4">
                         <div className="card shadow-sm p-3 h-100 d-flex align-items-center justify-content-center">
-                            {renderPet()}
+                            {renderPet(
+                                xpFloat && (
+                                    <span
+                                        key={xpFloat.id}
+                                        className="training-xp-float"
+                                        aria-hidden="true"
+                                    >
+                                        +{xpFloat.amount} XP
+                                    </span>
+                                )
+                            )}
                         </div>
                     </div>
                 </div>
@@ -1028,8 +1159,8 @@ const Training = () => {
                 <p className="text-muted">That set is finished.</p>
             )}
 
-            {/* "Practise again" is the action this screen exists to offer, so
-                it is sized and coloured as such -- the two were the same
+            {/* "Practice again" is the action this screen exists to offer, so
+                it is sized and colored as such -- the two were the same
                 weight before and both read as footer links. */}
             <div className="training-summary-actions">
                 <button
@@ -1037,7 +1168,7 @@ const Training = () => {
                     onClick={() => setPhase("setup")}
                 >
                     <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
-                    Practise again
+                    Practice again
                 </button>
                 <Link
                     className="btn btn-outline-secondary training-bigbtn training-bigbtn-quiet"

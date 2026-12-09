@@ -31,7 +31,7 @@ export default function Achievements({
     onSummaryRef.current = onSummary;
 
     useEffect(() => {
-        let cancelled = false;
+        let canceled = false;
 
         const load = async () => {
             try {
@@ -40,7 +40,7 @@ export default function Achievements({
                     : "/api/achievements";
 
                 const res = await api.get(url);
-                if (cancelled) return;
+                if (canceled) return;
 
                 const next = res.data.board ?? [];
                 setBoard(next);
@@ -53,19 +53,19 @@ export default function Achievements({
                     total: next.reduce((sum, f) => sum + f.tiers.length, 0),
                 });
             } catch (err) {
-                if (!cancelled) {
+                if (!canceled) {
                     setError(
                         err.response?.data?.message || "Failed to load achievements."
                     );
                 }
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!canceled) setLoading(false);
             }
         };
 
         load();
         return () => {
-            cancelled = true;
+            canceled = true;
         };
     }, [studentId]);
 

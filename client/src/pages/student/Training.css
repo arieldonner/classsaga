@@ -67,7 +67,7 @@
 /* Reserved height so the layout does not jump when feedback appears and the
    question does not shift under a student mid-answer.
  *
- * A centred column, matching the question and the answer controls above it --
+ * A centered column, matching the question and the answer controls above it --
  * the feedback and the continue button are the same column of content, so
  * they line up on the same axis. */
 .training-feedback {
@@ -110,10 +110,15 @@
 /* ---- Pet ---------------------------------------------------------------- */
 
 /* The pet and its XP bar are the two things the student is actually working
-   for, so they get the room. */
-.training-pet img {
+   for, so they get the room.
+ *
+ * Scoped to .training-pet-art, NOT to `img`: accessories are images inside
+ * this same box, and a bare `img` selector stretched a hat to the full height
+ * of the pet. */
+.training-pet-art {
   height: clamp(150px, 20vw, 210px);
   object-fit: contain;
+  display: block;
 }
 
 /* Anchor for the floating XP number and the streak label. */
@@ -179,8 +184,21 @@
 }
 
 .training-pet-breathe {
+  position: relative;
+  display: inline-block;
   animation: trainingBreathe 3.1s ease-in-out infinite;
   transform-origin: bottom center;
+}
+
+/* Equipped accessories. Placement, size and any art flip all arrive as inline
+   styles from resolveAccessory -- the same function and the same per-pet
+   tuning the pet page uses, so nothing is positioned twice.
+ *
+ * Declared here rather than borrowing .pet-accessory from StudentPet.css,
+ * which would make this page depend on that one being in the bundle. */
+.training-accessory {
+  position: absolute;
+  pointer-events: none;
 }
 
 /* Middle rung of the reaction ladder: more than the nod, well short of the
@@ -471,7 +489,7 @@
 
 /* The question owns its own card, so it needs no frame of its own -- the
    previous plaque (gradient, inset highlight, heavy border) was chrome on top
-   of chrome. The card does the containing; this just centres the contents and
+   of chrome. The card does the containing; this just centers the contents and
    keeps the panel from collapsing as feedback appears and disappears. */
 .training-question-card {
   min-height: 300px;
@@ -493,7 +511,7 @@
 
 /* ---- Accents ------------------------------------------------------------ */
 
-/* Each summary stat takes the colour of what it is: the score in teal (skill),
+/* Each summary stat takes the color of what it is: the score in teal (skill),
    then the three rewards in growth, reward and rare. Four hues in one row is
    what stops the summary -- the payoff screen of the whole feature -- from
    being four identical beige boxes. */
@@ -534,7 +552,7 @@
 }
 
 /* A green edge on the instructions card and the question panel: enough to
-   lift them off the parchment without turning every card into a coloured
+   lift them off the parchment without turning every card into a colored
    block. */
 .training-howto {
   border-left: 6px solid var(--color-green) !important;
@@ -602,9 +620,9 @@
 }
 
 /* Answered options.
-   The result is conveyed by COLOUR, not by fading, so Bootstrap's disabled
+   The result is conveyed by COLOR, not by fading, so Bootstrap's disabled
    opacity has to be overridden -- otherwise the marked tiles wash out to the
-   same grey as the ones that were not picked. */
+   same gray as the ones that were not picked. */
 .training-option:disabled {
   opacity: 1;
 }
@@ -752,7 +770,7 @@
 }
 
 /* Shared sizing for the buttons on the critical path: continue during a set,
-   and "practise again" after one. Both are things a student presses without
+   and "practice again" after one. Both are things a student presses without
    aiming, so they are deliberately large. */
 .training-bigbtn {
   min-height: 62px;
@@ -804,7 +822,7 @@
   color: var(--color-rust-ink);
 }
 
-/* The refusal. Stated plainly and without colour-coding it as a failure --
+/* The refusal. Stated plainly and without color-coding it as a failure --
    nothing was lost, it just did not count. */
 .training-toofast {
   background: var(--color-panel);
@@ -813,4 +831,108 @@
   padding: 0.3rem 0.7rem;
   font-weight: 600;
   color: var(--color-text);
+}
+
+/* ---- Setup hero --------------------------------------------------------- */
+
+/* The pet, the XP bar and one button. This screen's job for a student is to
+   get them into a set; everything else on it is secondary and now sits below
+   or behind a disclosure. */
+.training-hero {
+  border-top: 5px solid var(--color-green) !important;
+}
+
+.training-hero .training-pet-art {
+  height: clamp(170px, 24vw, 230px);
+}
+
+.training-start {
+  width: 100%;
+  max-width: 420px;
+  min-height: 76px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.training-start-note {
+  margin-top: 0.6rem;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+/* Today's point-earning sets, as stars rather than a sentence. */
+.training-daily {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.85rem;
+  font-size: 1.15rem;
+}
+
+.training-daily-done {
+  color: var(--color-amber);
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+}
+
+.training-daily-todo {
+  color: var(--color-border);
+}
+
+.training-daily-text {
+  margin-left: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+/* ---- Answer mode cards -------------------------------------------------- */
+
+.training-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  max-width: 460px;
+}
+
+.training-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.85rem 0.6rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, border-color 0.12s ease-out;
+}
+
+.training-mode-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-green);
+}
+
+.training-mode-card.selected {
+  border-color: var(--color-green);
+  background: var(--wash-green);
+  box-shadow: inset 0 0 0 2px rgba(90, 122, 74, 0.25);
+}
+
+.training-mode-icon {
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--color-green-ink);
+}
+
+.training-mode-name {
+  font-weight: 700;
+}
+
+.training-mode-note {
+  font-size: 0.8rem;
+  color: var(--color-muted);
 }

@@ -19,7 +19,7 @@ const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
-// Normalises IPv6 (an attacker otherwise gets a fresh /128 per request).
+// Normalizes IPv6 (an attacker otherwise gets a fresh /128 per request).
 const ipKey = (req) => ipKeyGenerator(req.ip ?? "");
 
 const identifierOf = (req) =>

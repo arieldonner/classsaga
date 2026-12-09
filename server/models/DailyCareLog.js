@@ -42,7 +42,7 @@ const dailyCareLogSchema = new mongoose.Schema(
         // of a day, and two things fall out of keeping it that way:
         //
         //   1. `activeDays` counts these documents, so a day where the student
-        //      only practised math still counts as a day they showed up. A
+        //      only practiced math still counts as a day they showed up. A
         //      separate collection would have made that metric lie.
         //   2. The achievement metrics pass does not gain a query.
         //

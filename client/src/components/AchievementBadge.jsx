@@ -1,4 +1,4 @@
-// One achievement badge: a Bootstrap icon in a ring whose colour carries the
+// One achievement badge: a Bootstrap icon in a ring whose color carries the
 // tier. Unearned badges are the SAME art desaturated rather than a padlock or a
 // question mark, so a student can see exactly what they are working toward.
 export default function AchievementBadge({

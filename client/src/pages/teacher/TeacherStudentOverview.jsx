@@ -47,8 +47,8 @@ export default function TeacherStudentOverview() {
         if (sortBy === "points") return b.points - a.points;
         if (sortBy === "studentLevel") return (b.studentLevel?.level ?? 0) - (a.studentLevel?.level ?? 0);
         if (sortBy === "level") return (b.pet?.level ?? 0) - (a.pet?.level ?? 0);
-        if (sortBy === "lastRecognised")
-            return new Date(a.lastRecognisedAt ?? 0) - new Date(b.lastRecognisedAt ?? 0);
+        if (sortBy === "lastRecognized")
+            return new Date(a.lastRecognizedAt ?? 0) - new Date(b.lastRecognizedAt ?? 0);
         if (sortBy === "lastActive") return new Date(b.pet?.updatedAt ?? 0) - new Date(a.pet?.updatedAt ?? 0);
         return a.name.localeCompare(b.name);
     });
@@ -81,7 +81,7 @@ export default function TeacherStudentOverview() {
                     <option value="points">Sort: Points</option>
                     <option value="studentLevel">Sort: Student Level</option>
                     <option value="level">Sort: Pet Level</option>
-                    <option value="lastRecognised">Sort: Least Recently Recognised</option>
+                    <option value="lastRecognized">Sort: Least Recently Recognized</option>
                     <option value="lastActive">Sort: Last Active</option>
                 </select>
             </div>
@@ -103,7 +103,7 @@ export default function TeacherStudentOverview() {
                                 <th>Hunger</th>
                                 <th>Happiness</th>
                                 <th>Cleanliness</th>
-                                <th style={{ width: "125px" }}>Last Recognised</th>
+                                <th style={{ width: "125px" }}>Last Recognized</th>
                                 <th style={{ width: "125px" }}>Last Active</th>
                             </tr>
                         </thead>
@@ -146,7 +146,7 @@ export default function TeacherStudentOverview() {
                                             </div>
                                         ) : "-"}
                                     </td>
-                                    <td>{formatSince(s.lastRecognisedAt)}</td>
+                                    <td>{formatSince(s.lastRecognizedAt)}</td>
                                     <td>
                                         {s.pet?.updatedAt
                                             ? new Date(s.pet.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })

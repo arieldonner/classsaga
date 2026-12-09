@@ -88,7 +88,7 @@ export default function AchievementToasts() {
                         <AchievementBadge
                             icon="bi-trophy-fill"
                             color="var(--color-amber)"
-                            size={44}
+                            size={58}
                             outlined
                         />
                         <div className="achievement-toast-body">
@@ -110,7 +110,7 @@ export default function AchievementToasts() {
                         <AchievementBadge
                             icon={toast.icon}
                             color={toast.tierColor}
-                            size={44}
+                            size={58}
                         />
                         <div className="achievement-toast-body">
                             <div className="achievement-toast-title">

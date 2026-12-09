@@ -198,7 +198,7 @@ export default function StudentDashboard() {
                                 <i className="bi bi-grid-3x3-gap-fill icon-outlined" style={{ fontSize: "3.25rem", color: "var(--color-green)", "--icon-outline-width": "7px" }} aria-hidden="true" />
                             </div>
                             <h5 className="mt-2 mb-1">Training</h5>
-                            <p className="text-muted mb-0">Practise math facts for XP and points!</p>
+                            <p className="text-muted mb-0">Practice math facts for XP and points!</p>
                         </div>
                     </Link>
                 </div>

@@ -176,12 +176,12 @@ const ACHIEVEMENTS = [
 
 const TIER_NAMES = ["Bronze", "Silver", "Gold"];
 
-// Frame colours for the badge. Gold reuses the existing palette amber.
+// Frame colors for the badge. Gold reuses the existing palette amber.
 //
 // Silver is a darker pewter than the obvious #aab0b6: against the parchment
 // background a light silver sat at roughly 2.6:1, too close both to the page
 // and to the unearned state. Unearned badges are also distinguished by SHAPE
-// (dashed, unfilled) rather than by being greyed out, because a grey silver
+// (dashed, unfilled) rather than by being greyed out, because a gray silver
 // badge and a greyed-out bronze one are the same thing to look at.
 const TIER_COLORS = ["#cd7f32", "#7f8c99", "var(--color-amber)"];
 

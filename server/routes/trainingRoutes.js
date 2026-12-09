@@ -175,7 +175,7 @@ router.post("/session", protect, async (req, res) => {
         );
 
         if (!focus.length) {
-            return res.status(400).json({ message: "Choose at least one number to practise." });
+            return res.status(400).json({ message: "Choose at least one number to practice." });
         }
 
         // Clamp the partner range into the operation's own bounds rather than

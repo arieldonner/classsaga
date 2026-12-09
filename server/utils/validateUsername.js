@@ -2,7 +2,7 @@
 // than for a display name: no spaces, no punctuation that is hard to find on a
 // keyboard, and a single canonical case.
 //
-// Case is normalised to lower because login previously did an exact match,
+// Case is normalized to lower because login previously did an exact match,
 // which meant "Wesley" and "wesley" were different accounts and a student who
 // capitalised differently got "Invalid user credentials" with no way to tell
 // why. Callers should store the returned value, not the raw input.

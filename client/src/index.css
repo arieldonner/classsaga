@@ -148,7 +148,7 @@ h1, h2, h3, h4, h5 {
  * accents: with only green and amber, every surface had to be beige, and the
  * pages read as drab no matter how they were laid out.
  *
- * Each accent has a JOB rather than being decoration, so a colour means the
+ * Each accent has a JOB rather than being decoration, so a color means the
  * same thing wherever it appears:
  *
  *   green   growth  -- XP, correct answers, anything getting bigger
@@ -168,8 +168,8 @@ h1, h2, h3, h4, h5 {
  *   rust #9e4228   6.00 : 5.04     green #5a7a4a  4.53 : 3.81
  *
  * CAUTION: --color-amber is 2.57:1 on parchment. It is a FILL, not a text
- * colour -- it fails AA for body text on every surface in this app. Use
- * --color-amber-ink (5.91:1) whenever the colour has to be read as text. The
+ * color -- it fails AA for body text on every surface in this app. Use
+ * --color-amber-ink (5.91:1) whenever the color has to be read as text. The
  * `-ink` variants exist for exactly this; the plain ones are for fills,
  * borders and icons.
  */
@@ -195,7 +195,7 @@ h1, h2, h3, h4, h5 {
   --color-rust-ink: #9e4228;
 
   /* Mastery ramp. Ordered data, so it is one hue getting darker rather than
-     different colours -- see MasteryGrid.css. Tokens because the grid and the
+     different colors -- see MasteryGrid.css. Tokens because the grid and the
      times-table tiles both draw it. */
   --mastery-learning: #e8d9bd;
   --mastery-solid: #a8bf96;
@@ -210,9 +210,9 @@ h1, h2, h3, h4, h5 {
 
   /* Secondary text. Bootstrap's own #6c757d measures 4.37:1 on parchment and
      3.67:1 on panel -- under AA on both, which is easy to miss because it
-     looks fine. This is a warm grey in the same family, dark enough to pass
+     looks fine. This is a warm gray in the same family, dark enough to pass
      on both surfaces (5.51:1 and 4.63:1) and slightly browner, which sits
-     better on parchment than Bootstrap's blue-grey did. */
+     better on parchment than Bootstrap's blue-gray did. */
   --color-muted: #6b6358;
 }
 
@@ -518,7 +518,7 @@ a.text-decoration-none.card:hover {
 
 /* ---------- Achievements ---------- */
 
-/* A ring whose colour carries the tier. Unearned badges are the same art
+/* A ring whose color carries the tier. Unearned badges are the same art
    desaturated rather than a padlock, so the student can see what is coming. */
 .achievement-badge {
   display: inline-flex;
@@ -530,9 +530,9 @@ a.text-decoration-none.card:hover {
   flex: 0 0 auto;
 }
 
-/* Unearned badges differ in FORM, not just colour: a dashed, unfilled ring.
+/* Unearned badges differ in FORM, not just color: a dashed, unfilled ring.
    Desaturating instead would make an unearned bronze badge look exactly like
-   an earned silver one, since silver is already grey. The glyph stays the same
+   an earned silver one, since silver is already gray. The glyph stays the same
    so the student can still see what they are working toward. */
 .achievement-badge[data-earned="false"] {
   border-style: dashed;
@@ -585,9 +585,9 @@ a.text-decoration-none.card:hover {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: .75rem;
-  width: min(20rem, calc(100vw - 2rem));
-  padding: .7rem .9rem;
+  gap: 1rem;
+  width: min(25rem, calc(100vw - 2rem));
+  padding: 1rem 1.15rem;
   text-align: left;
   border: 1px solid var(--color-border);
   border-radius: .75rem;
@@ -609,13 +609,14 @@ a.text-decoration-none.card:hover {
 }
 
 .achievement-toast-title {
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .achievement-toast-sub {
-  font-size: .8rem;
-  opacity: .7;
+  font-size: .9rem;
+  opacity: .75;
 }
 
 .achievement-toast-summary .achievement-toast-title {
@@ -645,8 +646,8 @@ a.text-decoration-none.card:hover {
 
 /* Outlines an icon-font glyph. `paint-order: stroke fill` paints the stroke
    BEHIND the fill, so the outline sits outside the shape instead of eating
-   into it -- without it a centred stroke visibly thins the trophy.
-   Width and colour are variables so each use can tune them: a stroke that
+   into it -- without it a centered stroke visibly thins the trophy.
+   Width and color are variables so each use can tune them: a stroke that
    reads well on a 52px tile icon is far too heavy at toast size. */
 .icon-outlined {
   -webkit-text-stroke: var(--icon-outline-width, 3px)

@@ -15,7 +15,7 @@ const trainingQuestionSchema = new mongoose.Schema(
         a: { type: Number, required: true },
         b: { type: Number, required: true },
 
-        // Presentation order, randomised so a focus of [8] is not always
+        // Presentation order, randomized so a focus of [8] is not always
         // "8 x n" -- recall should not depend on which side the number is on.
         shownA: { type: Number, required: true },
         shownB: { type: Number, required: true },

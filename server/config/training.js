@@ -5,7 +5,7 @@
 // reward available is bounded by the curriculum rather than by time spent. That
 // removes the incentive to grind easy problems structurally -- picking the 1s
 // and 2s tables masters them out in minutes, after which they pay the review
-// trickle and nothing more. The daily points cap is a second line of defence,
+// trickle and nothing more. The daily points cap is a second line of defense,
 // not the primary one.
 //
 // RULE: anything age-sensitive belongs behind a per-student value or a
@@ -41,7 +41,7 @@ const OPERATIONS = {
         // The other operand is drawn from here regardless of the focus choice.
         partnerRange: [1, 12],
         answer: (a, b) => a * b,
-        // How the question reads on screen. Operand order is randomised at
+        // How the question reads on screen. Operand order is randomized at
         // generation time so a focus of [8] is not always "8 x n".
         format: (a, b) => `${a} x ${b}`,
     },
@@ -194,7 +194,7 @@ const SET_LENGTH = 10;
 // `canReachAutomatic` is the important field here.
 //
 // Multiple choice cannot demonstrate automaticity, so it cannot award it. With
-// four options showing, 8 x 7 can be solved by ELIMINATION -- recognising 56
+// four options showing, 8 x 7 can be solved by ELIMINATION -- recognizing 56
 // among 54/63/72 is a different skill from retrieving it, and recognition is
 // the easier one. A student could clear the whole table in multiple choice
 // without ever producing a single answer from memory.
@@ -277,7 +277,7 @@ const masteryCriteria = (student) => {
 
     return [
         { level: MASTERY.UNSEEN, name: MASTERY_NAMES[MASTERY.UNSEEN], how: "You haven't tried this one yet." },
-        { level: MASTERY.LEARNING, name: MASTERY_NAMES[MASTERY.LEARNING], how: "You've started practising this fact." },
+        { level: MASTERY.LEARNING, name: MASTERY_NAMES[MASTERY.LEARNING], how: "You've started practicing this fact." },
         {
             level: MASTERY.SOLID,
             name: MASTERY_NAMES[MASTERY.SOLID],
