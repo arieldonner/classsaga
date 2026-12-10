@@ -39,6 +39,17 @@ const SLOT_LABELS = {
 // under the pet (visible from every tab) and as full labelled bars in the Care
 // tab, beside the buttons that change them. Two renderings of one list, not
 // two lists.
+// Inventory filters. Defined here so the labels, the order and the counts all
+// come from one list.
+const INVENTORY_FILTERS = [
+    { key: "all", label: "All" },
+    { key: "food", label: "Food" },
+    { key: "toy", label: "Toys" },
+    { key: "care", label: "Care" },
+    { key: "accessory", label: "Accessories" },
+    { key: "background", label: "Backgrounds" },
+];
+
 const CARE_STATS = [
     { key: "hunger", icon: "bi-egg-fried", label: "Hunger" },
     { key: "happiness", icon: "bi-emoji-smile-fill", label: "Happiness" },
@@ -951,20 +962,55 @@ export default function StudentPet() {
                                 <div className={`pet-tab-panel pet-tab-panel--inventory ${activeTab === "inventory" ? "is-active" : ""}`}>
                                         <h5 className="mb-3">Inventory</h5>
 
-                                        <div className="btn-group btn-group-sm mb-3">
-                                            {["all", "food", "toy", "care", "accessory", "background"].map((cat) => (
-                                                <button
-                                                    key={cat}
-                                                    className={`btn btn-sm ${selectedInventoryCategory === cat ? "btn-primary" : "btn-outline-secondary"}`}
-                                                    onClick={() => setSelectedInventoryCategory(cat)}
-                                                >
-                                                    {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                                                </button>
-                                            ))}
+                                        {/* Pills, not a btn-group. A joined
+                                            group reads as one control divided
+                                            into cells, so cells of different
+                                            widths look broken -- and "All" next
+                                            to "Backgrounds" is never going to
+                                            be even. Separate pills read as
+                                            tags, where uneven widths are
+                                            simply what words do.
+                                          *
+                                          * The counts are the real upgrade:
+                                          * they say where the items are
+                                          * without clicking through each
+                                          * filter to find out. */}
+                                        <div className="pet-filters mb-3">
+                                            {INVENTORY_FILTERS.map(({ key, label }) => {
+                                                const count =
+                                                    key === "all"
+                                                        ? inventory.length
+                                                        : inventory.filter(
+                                                              (inv) => inv.shopItem?.category === key
+                                                          ).length;
+
+                                                return (
+                                                    <button
+                                                        key={key}
+                                                        type="button"
+                                                        aria-pressed={selectedInventoryCategory === key}
+                                                        className={`pet-filter ${
+                                                            selectedInventoryCategory === key ? "is-active" : ""
+                                                        } ${count === 0 ? "is-empty" : ""}`}
+                                                        onClick={() => setSelectedInventoryCategory(key)}
+                                                    >
+                                                        {label}
+                                                        <span className="pet-filter-count">{count}</span>
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
 
                                         {inventory.length === 0 ? (
                                             <p className="mb-0">You do not own any items yet.</p>
+                                        ) : inventory.filter(
+                                              (inv) =>
+                                                  selectedInventoryCategory === "all" ||
+                                                  inv.shopItem?.category === selectedInventoryCategory
+                                          ).length === 0 ? (
+                                            <p className="text-muted mb-0">
+                                                Nothing in this category yet.
+                                            </p>
                                         ) : (
                                             <div className="inventory-grid tab-scroll">
                                                 {inventory
