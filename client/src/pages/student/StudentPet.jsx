@@ -8,6 +8,7 @@ import "./StudentPet.css";
 import AnchorTuner from "../../components/dev/AnchorTuner";
 import { ACCESSORY_SLOTS, resolveAccessory } from "../../utils/accessories";
 import StatIcon from "../../components/StatIcon";
+import { INVENTORY_FILTERS } from "../../utils/categories";
 
 
 const withRoam = (offset, roamX) => {
@@ -39,17 +40,6 @@ const SLOT_LABELS = {
 // under the pet (visible from every tab) and as full labelled bars in the Care
 // tab, beside the buttons that change them. Two renderings of one list, not
 // two lists.
-// Inventory filters. Defined here so the labels, the order and the counts all
-// come from one list.
-const INVENTORY_FILTERS = [
-    { key: "all", label: "All" },
-    { key: "food", label: "Food" },
-    { key: "toy", label: "Toys" },
-    { key: "care", label: "Care" },
-    { key: "accessory", label: "Accessories" },
-    { key: "background", label: "Backgrounds" },
-];
-
 const CARE_STATS = [
     { key: "hunger", icon: "bi-egg-fried", label: "Hunger" },
     { key: "happiness", icon: "bi-emoji-smile-fill", label: "Happiness" },
@@ -975,7 +965,7 @@ export default function StudentPet() {
                                           * they say where the items are
                                           * without clicking through each
                                           * filter to find out. */}
-                                        <div className="pet-filters mb-3">
+                                        <div className="filter-pills mb-3">
                                             {INVENTORY_FILTERS.map(({ key, label }) => {
                                                 const count =
                                                     key === "all"
@@ -989,13 +979,13 @@ export default function StudentPet() {
                                                         key={key}
                                                         type="button"
                                                         aria-pressed={selectedInventoryCategory === key}
-                                                        className={`pet-filter ${
+                                                        className={`filter-pill ${
                                                             selectedInventoryCategory === key ? "is-active" : ""
                                                         } ${count === 0 ? "is-empty" : ""}`}
                                                         onClick={() => setSelectedInventoryCategory(key)}
                                                     >
                                                         {label}
-                                                        <span className="pet-filter-count">{count}</span>
+                                                        <span className="filter-pill-count">{count}</span>
                                                     </button>
                                                 );
                                             })}
