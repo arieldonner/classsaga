@@ -35,6 +35,16 @@ const SLOT_LABELS = {
 };
 
 
+// The care stats, defined once. They are rendered twice -- as a compact strip
+// under the pet (visible from every tab) and as full labelled bars in the Care
+// tab, beside the buttons that change them. Two renderings of one list, not
+// two lists.
+const CARE_STATS = [
+    { key: "hunger", icon: "bi-egg-fried", label: "Hunger" },
+    { key: "happiness", icon: "bi-emoji-smile-fill", label: "Happiness" },
+    { key: "cleanliness", icon: "bi-droplet-fill", label: "Cleanliness" },
+];
+
 export default function StudentPet() {
     const [pet, setPet] = useState(null);
     const [error, setError] = useState("");
@@ -397,7 +407,9 @@ export default function StudentPet() {
 
     const handleUseItem = async (inventoryItem) => {
         setActionError("");
-        setActiveTab("care");
+        // Deliberately does NOT switch tabs. The XP bar and the care stats are
+        // both visible from every tab now, so there is nothing to jump to --
+        // and jumping made using several items in a row needlessly tedious.
 
         try {
             const previousPet = { ...pet };
@@ -566,7 +578,12 @@ export default function StudentPet() {
                     <div className="row g-4 mb-4">
                         {/* Pet Card */}
                         <div className="col-md-6">
-                            <div className="card shadow-sm p-4">
+                            {/* h-100 to match the card beside it, which has
+                                always had it. Without it this card stopped at
+                                its own content while the other stretched to the
+                                row height, so whichever was taller overhung the
+                                other by however much the difference was. */}
+                            <div className="card shadow-sm p-4 h-100">
                                 <div className="pet-scene-wrapper position-relative">
                                     {activeTab === "inventory" && (
                                         <div className="equipment-slots">
@@ -675,6 +692,50 @@ export default function StudentPet() {
                                     <div className="level-up-anim">Level {pet.level}!</div>
                                 )}
                                 </div>
+
+                                {/* Care stats sit with the pet rather than inside
+                                    the Care tab, because being tab content is
+                                    the only reason using an item had to jump
+                                    back to that tab to show its effect -- and
+                                    that jump is what made using several items
+                                    in a row tedious.
+                                  *
+                                  * One compact strip INSIDE the pet card, not
+                                  * three stacked label-and-bar groups in a card
+                                  * of their own: that added about 180px under an
+                                  * already 500px scene and threw the column out
+                                  * of proportion. This is roughly 40px. */}
+                                <div className="pet-care-strip">
+                                    {CARE_STATS.map(({ key, icon, label }) => (
+                                        <div
+                                            className="pet-care-stat"
+                                            key={key}
+                                            title={`${label}: ${pet[key]} of 100`}
+                                        >
+                                            <i className={`bi ${icon}`} aria-hidden="true" />
+
+                                            <div
+                                                className="pet-care-track"
+                                                role="img"
+                                                aria-label={`${label} ${pet[key]} of 100`}
+                                            >
+                                                <div
+                                                    className="pet-care-fill"
+                                                    style={{
+                                                        width: `${pet[key]}%`,
+                                                        backgroundColor: statColor(pet[key]),
+                                                    }}
+                                                />
+                                            </div>
+
+                                            <span className="pet-care-value">{pet[key]}</span>
+
+                                            {statChanges[key] > 0 && (
+                                                <span className="pet-care-delta">+{statChanges[key]}</span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         </div>
 
@@ -732,39 +793,30 @@ export default function StudentPet() {
                                         </p>
                                     </div>
 
-                                    <div className="btn-group btn-group-sm">
-                                        <button
-                                            className={`btn ${
-                                                activeTab === "care"
-                                                    ? "btn-primary"
-                                                    : "btn-outline-primary"
-                                            }`}
-                                            onClick={() => setActiveTab("care")}
-                                        >
-                                            Care
-                                        </button>
-
-                                        <button
-                                            className={`btn ${
-                                                activeTab === "inventory"
-                                                    ? "btn-primary"
-                                                    : "btn-outline-primary"
-                                            }`}
-                                            onClick={() => setActiveTab("inventory")}
-                                        >
-                                            Inventory
-                                        </button>
-
-                                        <button
-                                            className={`btn ${
-                                                activeTab === "pets"
-                                                    ? "btn-primary"
-                                                    : "btn-outline-primary"
-                                            }`}
-                                            onClick={() => setActiveTab("pets")}
-                                        >
-                                            Pets
-                                        </button>
+                                    {/* A segmented control rather than three
+                                        Bootstrap outline buttons: these are the
+                                        main navigation of this card and were
+                                        reading as small secondary controls.
+                                        Built from one list so the three cannot
+                                        drift apart. */}
+                                    <div className="pet-tabs" role="tablist" aria-label="Pet sections">
+                                        {[
+                                            { key: "care", label: "Care", icon: "bi-heart-fill" },
+                                            { key: "inventory", label: "Inventory", icon: "bi-backpack-fill" },
+                                            { key: "pets", label: "Pets", icon: "bi-collection-fill" },
+                                        ].map(({ key, label, icon }) => (
+                                            <button
+                                                key={key}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={activeTab === key}
+                                                className={`pet-tab ${activeTab === key ? "is-active" : ""}`}
+                                                onClick={() => setActiveTab(key)}
+                                            >
+                                                <i className={`bi ${icon}`} aria-hidden="true" />
+                                                <span>{label}</span>
+                                            </button>
+                                        ))}
                                     </div>
                                 </div>
 
@@ -789,10 +841,13 @@ export default function StudentPet() {
                                         </div>
                                     </div>
                                 </div>
+                                {/* All three panels are rendered into the SAME grid cell, so this
+                                    container is always as tall as the tallest of them and the card
+                                    stops resizing when you switch tabs. A min-height would have done
+                                    it too, but only until someone added a row to one panel. */}
+                                <div className="pet-tab-panels">
 
-                                {/* CARE TAB */}
-                                {activeTab === "care" && (
-                                    <>
+                                <div className={`pet-tab-panel pet-tab-panel--care ${activeTab === "care" ? "is-active" : ""}`}>
                                         <div className="mb-4">
                                             <h5 className="mb-2">Battle Stats</h5>
 
@@ -820,59 +875,35 @@ export default function StudentPet() {
                                             </div>
                                         </div>
 
-                                        <div className="mb-3">
-                                            <label className="form-label fw-semibold">
-                                                Hunger{" "}
-                                                {statChanges.hunger > 0 && (
-                                                    <span className="text-success ms-2">+{statChanges.hunger}</span>
-                                                )}
-                                            </label>
-                                            <div className="progress">
-                                                <div
-                                                    className="progress-bar"
-                                                    role="progressbar"
-                                                    style={{ width: `${pet.hunger}%`, backgroundColor: statColor(pet.hunger) }}
-                                                >
-                                                    {pet.hunger}
+                                        {/* The full bars, next to the buttons
+                                            that move them -- the strip under the
+                                            pet answers "how is my pet?", these
+                                            answer "what am I about to change?".
+                                            Same list, so they cannot diverge. */}
+                                        {CARE_STATS.map(({ key, label }) => (
+                                            <div className="mb-3" key={key}>
+                                                <label className="form-label fw-semibold">
+                                                    {label}{" "}
+                                                    {statChanges[key] > 0 && (
+                                                        <span className="text-success ms-2">
+                                                            +{statChanges[key]}
+                                                        </span>
+                                                    )}
+                                                </label>
+                                                <div className="progress">
+                                                    <div
+                                                        className="progress-bar"
+                                                        role="progressbar"
+                                                        style={{
+                                                            width: `${pet[key]}%`,
+                                                            backgroundColor: statColor(pet[key]),
+                                                        }}
+                                                    >
+                                                        {pet[key]}
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-
-                                        <div className="mb-3">
-                                            <label className="form-label fw-semibold">
-                                                Happiness{" "}
-                                                {statChanges.happiness > 0 && (
-                                                    <span className="text-success ms-2">+{statChanges.happiness}</span>
-                                                )}
-                                            </label>
-                                            <div className="progress">
-                                                <div
-                                                    className="progress-bar"
-                                                    role="progressbar"
-                                                    style={{ width: `${pet.happiness}%`, backgroundColor: statColor(pet.happiness) }}
-                                                >
-                                                    {pet.happiness}
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="mb-3">
-                                            <label className="form-label fw-semibold">
-                                                Cleanliness{" "}
-                                                {statChanges.cleanliness > 0 && (
-                                                    <span className="text-success ms-2">+{statChanges.cleanliness}</span>
-                                                )}
-                                            </label>
-                                            <div className="progress">
-                                                <div
-                                                    className="progress-bar"
-                                                    role="progressbar"
-                                                    style={{ width: `${pet.cleanliness}%`, backgroundColor: statColor(pet.cleanliness) }}
-                                                >
-                                                    {pet.cleanliness}
-                                                </div>
-                                            </div>
-                                        </div>
+                                        ))}
 
                                         {actionError && (
                                             <div className="alert alert-danger mt-3">
@@ -880,7 +911,7 @@ export default function StudentPet() {
                                             </div>
                                         )}
 
-                                        <div className="mt-3 d-flex gap-2 flex-wrap">
+                                        <div className="pet-care-actions mt-3 d-flex gap-2 flex-wrap">
                                             <button
                                                 className="btn btn-success"
                                                 onClick={handleFeed}
@@ -914,12 +945,10 @@ export default function StudentPet() {
                                                 {dailyStatus.brushUsed ? "Brush (10 pts)" : "Brush (Free)"}
                                             </button>
                                         </div>
-                                    </>
-                                )}
+                                </div>
 
                                 {/* INVENTORY TAB */}
-                                {activeTab === "inventory" && (
-                                    <div>
+                                <div className={`pet-tab-panel pet-tab-panel--inventory ${activeTab === "inventory" ? "is-active" : ""}`}>
                                         <h5 className="mb-3">Inventory</h5>
 
                                         <div className="btn-group btn-group-sm mb-3">
@@ -1050,11 +1079,9 @@ export default function StudentPet() {
                                                 })}
                                             </div>
                                         )}
-                                    </div>
-                                )}
+                                </div>
 
-                                {activeTab === "pets" && (
-                                    <div>
+                                <div className={`pet-tab-panel pet-tab-panel--pets ${activeTab === "pets" ? "is-active" : ""}`}>
                                         <h5 className="mb-3">My Pets</h5>
 
                                         {ownedPets.length === 0 ? (
@@ -1100,8 +1127,8 @@ export default function StudentPet() {
                                                 ))}
                                             </div>
                                         )}
-                                    </div>
-                                )}
+                                </div>
+                                </div>
                             </div>
                         </div>
                     </div>

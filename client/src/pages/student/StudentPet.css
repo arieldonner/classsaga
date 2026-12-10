@@ -292,3 +292,195 @@
   pointer-events: none;
   z-index: 10;
 }
+/* Care stats as one compact strip under the pet.
+   Three stacked label-and-bar groups came to about 180px, which under a 500px
+   scene made the left column tower over the right one. This is a single row
+   that wraps to two only when it genuinely has to. */
+.pet-care-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.pet-care-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  /* Each takes an equal share of the row and may shrink; without a basis they
+     size to their content and the three bars end up different lengths. */
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.pet-care-stat > .bi {
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--color-text);
+  opacity: 0.75;
+  flex: 0 0 auto;
+}
+
+.pet-care-track {
+  flex: 1 1 auto;
+  min-width: 2.5rem;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.pet-care-fill {
+  height: 100%;
+  transition: width 0.35s ease-out;
+}
+
+.pet-care-value {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.6rem;
+  text-align: right;
+}
+
+.pet-care-delta {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-green-ink);
+}
+
+/* On a phone the three bars get too narrow to read side by side, so they
+   stack -- one per row, full width, which is still only about 90px total. */
+@media (max-width: 575.98px) {
+  .pet-care-stat {
+    flex: 1 1 100%;
+  }
+}
+
+/* Tab panels, stacked rather than swapped.
+   All three render into the same grid cell, so the container is always as tall
+   as the tallest panel and the card stops changing height when you switch
+   tabs. A min-height would also have worked, but only until the day someone
+   added a row to one of the panels.
+
+   The inactive panels use visibility, not display:none -- they must still take
+   up space for this to work. visibility:hidden also takes them out of the
+   accessibility tree and makes their buttons unfocusable and unclickable, so
+   there is no hidden tab order to trip over. */
+.pet-tab-panels {
+  display: grid;
+}
+
+.pet-tab-panel {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.pet-tab-panel.is-active {
+  visibility: visible;
+}
+
+/* How far the lists inside the tab panels run before they scroll.
+ *
+ * Only the TALLEST panel can change the card's height, because the panels are
+ * stacked in one grid cell. Inventory is the tallest -- it carries a filter
+ * row Pets does not -- so it is the only one whose cap affects the layout, and
+ * raising it is what stretched the pet card beside it.
+ *
+ * So Inventory stays at the original 300px, which is the value the two cards
+ * were aligned at. Pets gets 340px instead: +40px to cover the filter row it
+ * does not have, which makes the two panels exactly the same height. That
+ * closes the gap under the Pets list for free -- the container was already
+ * that tall for Inventory's sake, and the space was simply going unused.
+ *
+ * Plain numbers rather than a flex chain: two attempts at filling the leftover
+ * height automatically collapsed the lists instead, so this is the version
+ * that cannot fail. If these ever need retuning, only Inventory's number can
+ * push the card taller; Pets is free to match it. */
+.pet-tab-panel--inventory .tab-scroll {
+  max-height: 300px;
+}
+
+.pet-tab-panel--pets .tab-scroll {
+  max-height: 340px;
+}
+
+/* ---- Pet card tabs ------------------------------------------------------ */
+
+/* These are the main navigation of the card, so they are sized and framed like
+   it. As Bootstrap outline buttons they read as small secondary controls --
+   the same weight as Switch or Unequip, which they are not. */
+.pet-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-panel);
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.pet-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background 0.12s ease-out, color 0.12s ease-out;
+}
+
+.pet-tab .bi {
+  font-size: 0.95rem;
+  opacity: 0.75;
+}
+
+.pet-tab:hover {
+  background: var(--color-parchment);
+}
+
+/* The selected tab is a raised chip on the recessed track, which reads as
+   "you are here" more immediately than a filled rectangle in a row of
+   outlined ones. */
+.pet-tab.is-active {
+  background: var(--color-green);
+  color: var(--color-parchment);
+  box-shadow: 0 1px 2px rgba(61, 43, 31, 0.25);
+}
+
+.pet-tab.is-active .bi {
+  opacity: 1;
+}
+
+.pet-tab:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+/* On a narrow card the labels are what gives: the icons carry the meaning. */
+@media (max-width: 420px) {
+  .pet-tab span {
+    display: none;
+  }
+
+  .pet-tab {
+    padding: 0.35rem 0.6rem;
+  }
+}
+
+/* A little room above the care buttons. The Care panel is the shortest of the
+   three, so its slack collects at the bottom; this moves some of it above the
+   buttons instead of leaving it all in one lump underneath. */
+.pet-care-actions {
+  padding-top: 0.5rem;
+}
