@@ -1057,12 +1057,28 @@ export default function StudentPet() {
                                                                             </div>
                                                                         )}
                                                                     </>
+                                                                ) : item.itemType === "token" ? (
+                                                                    <div>One extra battle</div>
                                                                 ) : (
                                                                     <div>{item.equipSlots?.join(", ")}</div>
                                                                 )}
                                                             </div>
 
                                                             <div className="tile-actions">
+                                                                {/* Tokens are spent by the battle
+                                                                    route, not used on the pet, so
+                                                                    they link there instead of
+                                                                    offering a Use button that
+                                                                    would do nothing. */}
+                                                                {item.itemType === "token" && (
+                                                                    <Link
+                                                                        className="btn btn-sm btn-outline-primary w-100"
+                                                                        to="/student/battle"
+                                                                    >
+                                                                        Go to Battle
+                                                                    </Link>
+                                                                )}
+
                                                                 {item.itemType === "consumable" && (
                                                                     <button
                                                                         className="btn btn-sm btn-success w-100"

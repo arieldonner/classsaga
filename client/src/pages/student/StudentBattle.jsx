@@ -4,6 +4,7 @@ import api from "../../api/api";
 import "./StudentBattle.css";
 import StatIcon from "../../components/StatIcon";
 import { ACCESSORY_SLOTS, resolveAccessory, groundShift } from "../../utils/accessories";
+import { BATTLE_TOKEN_IMAGE } from "../../utils/items";
 
 export default function StudentBattle() {
     const [battleStatus, setBattleStatus] = useState(null);
@@ -88,6 +89,28 @@ export default function StudentBattle() {
         setAnimatingRound(null);
         clearReveal();
 
+        // The server spends the token as the request arrives, so the count
+        // drops here rather than after the rounds have finished animating --
+        // several seconds later, long after the student saw it spent.
+        const spendingToken = battleStatus?.dailyBattleUsed && (battleStatus?.tokensHeld ?? 0) > 0;
+
+        if (spendingToken) {
+            setBattleStatus((prev) => {
+                if (!prev) return prev;
+
+                const tokensHeld = Math.max(0, (prev.tokensHeld ?? 0) - 1);
+
+                // canBattle has to move with the count, or spending the last
+                // token leaves the button enabled and reading "Use a Token"
+                // with nothing to spend.
+                return {
+                    ...prev,
+                    tokensHeld,
+                    canBattle: !prev.dailyBattleUsed || tokensHeld > 0,
+                };
+            });
+        }
+
         try {
             const res = await api.post("/api/battle/attack");
             const data = res.data;
@@ -157,6 +180,22 @@ export default function StudentBattle() {
             };
             stepRound();
         } catch (err) {
+            // Nothing was spent if the request failed, so give the optimistic
+            // decrement back.
+            if (spendingToken) {
+                setBattleStatus((prev) => {
+                    if (!prev) return prev;
+
+                    const tokensHeld = (prev.tokensHeld ?? 0) + 1;
+
+                    return {
+                        ...prev,
+                        tokensHeld,
+                        canBattle: !prev.dailyBattleUsed || tokensHeld > 0,
+                    };
+                });
+            }
+
             setError(err.response?.data?.message || "Failed to process battle.");
             setBattling(false);
         }
@@ -335,19 +374,67 @@ export default function StudentBattle() {
 
                             {/* Controls */}
                             <div className="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <span className="fw-semibold me-2">Daily Battle:</span>
-                                    {battleStatus.dailyBattleUsed
-                                        ? <span className="text-muted">Used — come back tomorrow</span>
-                                        : <span className="text-success">Available (Free)</span>
-                                    }
+                                {/* One flex row so the label, the token art and
+                                    the count share a centre line -- the art is
+                                    1.4em tall and was sitting on the text
+                                    baseline, which left it riding high against
+                                    the label and the button.
+
+                                    The wording changes with the state rather
+                                    than always leading with "Daily Battle:".
+                                    Once the free fight is gone, that label is
+                                    answering a question nobody asked; what
+                                    matters then is how many tokens are left. */}
+                                <div className="battle-status-line">
+                                    {!battleStatus.dailyBattleUsed ? (
+                                        <>
+                                            <span className="fw-semibold">Daily Battle:</span>
+                                            <span className="text-success">Available (Free)</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="text-muted">Daily battle used</span>
+                                            {/* Zero is shown the same way as any
+                                                other count rather than being
+                                                swapped for advice. Tokens come
+                                                from Training or the shop, and a
+                                                student with every fact already
+                                                automatic cannot act on being
+                                                told to go and practise. */}
+                                            <span
+                                                className={`battle-token-note ${
+                                                    battleStatus.tokensHeld > 0 ? "" : "is-empty"
+                                                }`}
+                                            >
+                                                <img
+                                                    className="token-icon"
+                                                    src={BATTLE_TOKEN_IMAGE}
+                                                    alt=""
+                                                />
+                                                {battleStatus.tokensHeld ?? 0} token
+                                                {battleStatus.tokensHeld === 1 ? "" : "s"}
+                                            </span>
+                                        </>
+                                    )}
                                 </div>
                                 <button
                                     className="btn btn-danger"
                                     onClick={handleAttack}
-                                    disabled={battleStatus.dailyBattleUsed || battling}
+                                    disabled={battleStatus.canBattle === false || battling}
                                 >
-                                    {battling ? "Battling..." : battleStatus.dailyBattleUsed ? "Battled Today" : "Attack!"}
+                                    {/* The disabled state is no longer "you
+                                        have battled today" -- the daily battle
+                                        being spent is only half of it. What
+                                        stops them now is having nothing left
+                                        to spend, which is what the label
+                                        should say. */}
+                                    {battling
+                                        ? "Battling..."
+                                        : battleStatus.canBattle === false
+                                            ? "No Tokens"
+                                            : battleStatus.dailyBattleUsed
+                                                ? "Use a Token"
+                                                : "Attack!"}
                                 </button>
                             </div>
                         </div>
@@ -382,9 +469,11 @@ export default function StudentBattle() {
     <h5 className="mb-2">Battle Log</h5>
     {!battleResult && !animatingRound ? (
         <p className="text-muted mb-0">
-            {battleStatus.dailyBattleUsed
-                ? "You have already battled today. Come back tomorrow!"
-                : "Press Attack to start the battle!"}
+            {battleStatus.canBattle === false
+                ? "You have already battled today, and you have no battle tokens left."
+                : battleStatus.dailyBattleUsed
+                    ? "Your free battle is used — press Use a Token to fight again!"
+                    : "Press Attack to start the battle!"}
         </p>
     ) : (
         <div style={{ flex: 1, position: "relative" }}>

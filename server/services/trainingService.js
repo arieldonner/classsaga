@@ -23,6 +23,8 @@ const {
     POINTS_PER_SET,
     MAX_REWARDED_SETS_PER_DAY,
     MASTERY_REWARD_ITEM_KEY,
+    TABLE_REWARD_ITEM_KEY,
+    PERFECT_SET_DROPS,
 } = require("../config/training");
 
 // ---------------------------------------------------------------------------
@@ -452,13 +454,13 @@ const findRewardItem = async (key) => {
 // is derived from the high-water mark, which by construction can cross into
 // AUTOMATIC exactly once per fact. The guard that stops the regrind exploit is
 // the same guard that stops a second cake.
-const grantRewardItem = async (studentId) => {
-    const rewardItem = await findRewardItem(MASTERY_REWARD_ITEM_KEY);
+const grantRewardItem = async (studentId, key = MASTERY_REWARD_ITEM_KEY) => {
+    const rewardItem = await findRewardItem(key);
 
     if (!rewardItem) {
-        // Not worth failing the answer over -- the student keeps their XP. It
-        // only means the shop has no item with this key yet.
-        console.warn(`[training] reward item "${MASTERY_REWARD_ITEM_KEY}" not found; skipping item grant`);
+        // Never worth failing the student's action over. It only means no
+        // ShopItem carries this key yet.
+        console.warn(`[training] reward item "${key}" not found; skipping item grant`);
         return null;
     }
 
@@ -469,6 +471,66 @@ const grantRewardItem = async (studentId) => {
     );
 
     return { key: rewardItem.key, name: rewardItem.name, imageKey: rewardItem.imageKey };
+};
+
+// Did this answer finish a whole times table?
+//
+// Checked only when a fact has just become automatic, and only for the two
+// numbers that fact belongs to -- 8 x 7 can complete the 8s or the 7s and
+// nothing else. Two counts rather than a sweep of all twelve tables.
+const tablesCompletedBy = async (studentId, operation, fact) => {
+    const opDef = OPERATIONS[operation];
+
+    if (!opDef) return [];
+
+    const finished = [];
+
+    for (const value of new Set([fact.a, fact.b])) {
+        const facts = opDef.selectable.map((partner) => canonical(opDef, value, partner));
+        const unique = [...new Map(facts.map((f) => [`${f.a}:${f.b}`, f])).values()];
+
+        const automatic = await MathFactMastery.countDocuments({
+            student: studentId,
+            operation,
+            highestLevel: MASTERY.AUTOMATIC,
+            $or: unique.map((f) => ({ a: f.a, b: f.b })),
+        });
+
+        if (automatic === unique.length) finished.push(value);
+    }
+
+    return finished;
+};
+
+// One roll on the perfect-set table. Returns what was granted, if anything.
+const rollPerfectSetDrop = async (studentId) => {
+    let roll = Math.random();
+
+    for (const { key, chance } of PERFECT_SET_DROPS) {
+        if (roll < chance) {
+            if (key) return grantRewardItem(studentId, key);
+
+            // A null key means "any active consumable", so the drop stays
+            // interesting as the shop grows rather than naming one item here.
+            const pool = await ShopItem.find({ itemType: "consumable", isActive: true });
+
+            if (!pool.length) return null;
+
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+
+            await InventoryItem.findOneAndUpdate(
+                { student: studentId, shopItem: pick._id },
+                { $inc: { quantity: 1 }, $setOnInsert: { student: studentId, shopItem: pick._id } },
+                { upsert: true }
+            );
+
+            return { key: pick.key, name: pick.name, imageKey: pick.imageKey };
+        }
+
+        roll -= chance;
+    }
+
+    return null;
 };
 
 // Grants the rewards for a finished set.
@@ -548,10 +610,14 @@ const completeSet = async ({ session, student, dateKey }) => {
         });
     }
 
-    // Reward items are no longer granted here -- they hang off a fact
-    // becoming automatic, which happens per answer. The set summary just
-    // reports what those answers already handed over.
+    // Items earned DURING the set (a token per fact made automatic) were
+    // granted answer by answer; the summary just counts them.
     const itemsAwarded = answered.filter((q) => q.itemKey).length;
+
+    // A perfect set gets one roll -- but only while the day still has
+    // point-earning sets left, so it cannot be farmed by replaying sets.
+    const perfectAll = answered.length === session.questions.length && correctCount === answered.length;
+    const perfectDrop = perfectAll && paidDay ? await rollPerfectSetDrop(student._id) : null;
 
     // The pet is loaded once here, because the set's summary line must be
     // written whether or not there is a bonus to pay. Routing this through
@@ -593,7 +659,7 @@ const completeSet = async ({ session, student, dateKey }) => {
 
     // Flawless requires the whole set, not just a perfect run of whatever
     // happened to be answered.
-    const perfect = answered.length === session.questions.length && correctCount === answered.length;
+    const perfect = perfectAll;
 
     await TrainingSession.updateOne(
         { _id: session._id },
@@ -623,6 +689,7 @@ const completeSet = async ({ session, student, dateKey }) => {
         bonusXp,
         totalXp,
         itemsAwarded,
+        perfectDrop,
         leveledUp,
         setsRewardedToday: paidDay?.trainingSetsRewarded ?? MAX_REWARDED_SETS_PER_DAY,
     };
@@ -688,6 +755,8 @@ const buildGrid = async (studentId, operationKey) => {
 module.exports = {
     canonical,
     grantRewardItem,
+    tablesCompletedBy,
+    rollPerfectSetDrop,
     advanceMastery,
     xpForAnswer,
     buildFactPool,

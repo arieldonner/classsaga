@@ -88,25 +88,6 @@
   color: var(--color-text);
 }
 
-.training-stat {
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.75rem;
-  text-align: center;
-}
-
-.training-stat-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.training-stat-label {
-  font-size: 0.8rem;
-  color: var(--color-muted);
-}
-
 /* ---- Pet ---------------------------------------------------------------- */
 
 /* The pet and its XP bar are the two things the student is actually working
@@ -515,41 +496,6 @@
    then the three rewards in growth, reward and rare. Four hues in one row is
    what stops the summary -- the payoff screen of the whole feature -- from
    being four identical beige boxes. */
-.training-stat.accent-green {
-  background: var(--wash-green);
-  border-color: var(--color-green);
-}
-
-.training-stat.accent-green .training-stat-value {
-  color: var(--color-green-ink);
-}
-
-.training-stat.accent-teal {
-  background: var(--wash-teal);
-  border-color: var(--color-teal);
-}
-
-.training-stat.accent-teal .training-stat-value {
-  color: var(--color-teal-ink);
-}
-
-.training-stat.accent-amber {
-  background: var(--wash-amber);
-  border-color: var(--color-amber);
-}
-
-.training-stat.accent-amber .training-stat-value {
-  color: var(--color-amber-ink);
-}
-
-.training-stat.accent-plum {
-  background: var(--wash-plum);
-  border-color: var(--color-plum);
-}
-
-.training-stat.accent-plum .training-stat-value {
-  color: var(--color-plum-ink);
-}
 
 /* A green edge on the question panel and on BOTH disclosures on the setup
    screen. The two disclosures are peers -- one configures, one explains -- so
@@ -806,6 +752,7 @@
 .training-summary-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
   margin-top: 1.25rem;
 }
@@ -938,4 +885,103 @@
 .training-mode-note {
   font-size: 0.8rem;
   color: var(--color-muted);
+}
+
+/* ---- Set complete ------------------------------------------------------- */
+
+/* The score, as one number rather than a labelled tile. */
+.training-summary-score {
+  font-size: clamp(3rem, 10vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-green-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.training-summary-of {
+  font-size: 0.45em;
+  color: var(--color-muted);
+  margin-left: 0.1em;
+}
+
+.training-summary-sub {
+  font-size: 1.1rem;
+  color: var(--color-muted);
+  margin-bottom: 0.75rem;
+}
+
+/* Everything that used to be a sentence. Four short paragraphs of prose is
+   four paragraphs a kid skips; the same facts as pills get looked at. */
+.training-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+@media (min-width: 576px) {
+  .training-summary-pills {
+    justify-content: flex-start;
+  }
+}
+
+.training-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-border);
+  background: var(--color-parchment);
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.training-pill.pill-green {
+  background: var(--wash-green);
+  border-color: var(--color-green);
+  color: var(--color-green-ink);
+}
+
+.training-pill.pill-amber {
+  background: var(--wash-amber);
+  border-color: var(--color-amber);
+  color: var(--color-amber-ink);
+}
+
+.training-pill.pill-rust {
+  background: var(--wash-rust);
+  border-color: var(--color-rust);
+  color: var(--color-rust-ink);
+}
+
+/* For the two that are information rather than a reward -- the daily cap and
+   the too-quick tally. They should be readable, not celebrated. */
+.training-pill.pill-quiet {
+  background: var(--color-panel);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+/* Finishing a whole table: the biggest thing that can happen in a set, so it
+   gets the loudest callout on the screen. */
+.training-table-done {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  background: var(--wash-amber);
+  border: 2px solid var(--color-amber);
+  border-radius: 10px;
+  padding: 0.35rem 0.7rem;
+  font-weight: 700;
+  color: var(--color-amber-ink);
+}
+
+.training-table-done > .bi {
+  color: var(--color-amber);
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
 }

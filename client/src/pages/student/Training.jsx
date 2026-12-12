@@ -6,6 +6,7 @@ import CollapsibleSection from "../../components/CollapsibleSection";
 import MasteryGrid from "../../components/MasteryGrid";
 import { ACCESSORY_SLOTS, resolveAccessory } from "../../utils/accessories";
 import "./Training.css";
+import { BATTLE_TOKEN_IMAGE } from "../../utils/items";
 
 // Practice math facts.
 //
@@ -290,7 +291,7 @@ const Training = () => {
             setPhase("summary");
             setFeedback(null);
             setChosen(null);
-            setPetReaction("");
+            setPetReaction("celebrating");
             loadGrid();
             loadOptions();
             return;
@@ -721,8 +722,12 @@ const Training = () => {
                     <li>Pick your numbers, then answer {options?.setLength ?? 10} questions.</li>
                     <li>Every right answer gives your pet XP straight away.</li>
                     <li>
-                        Make a fact <strong>Automatic</strong> and your pet gets a snack —{" "}
-                        {grid?.total ?? 78} to collect.
+                        Make a fact <strong>Automatic</strong> and you earn a{" "}
+                        <strong>battle token</strong> — one extra fight, any day you want it.
+                    </li>
+                    <li>
+                        Finish a whole times table and your pet gets a <strong>cake</strong> —
+                        +1 to every battle stat.
                     </li>
                     <li>
                         Finish a set for <strong>{pointsPerSet} points</strong> (first{" "}
@@ -964,6 +969,24 @@ const Training = () => {
                                                     </div>
                                                 )}
 
+                                            {feedback.tablesFinished?.length > 0 && (
+                                                <div className="training-table-done">
+                                                    <i className="bi bi-trophy-fill" aria-hidden="true" />
+                                                    <span>
+                                                        Your {feedback.tablesFinished.join("s and ")}s are
+                                                        finished!
+                                                    </span>
+                                                    {feedback.tableAward && (
+                                                        <span className="training-mastered-item">
+                                                            {feedback.tableAward.imageKey && (
+                                                                <img src={feedback.tableAward.imageKey} alt="" />
+                                                            )}
+                                                            +1 {feedback.tableAward.name}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             {feedback.becameAutomatic && (
                                                 <div className="training-mastered">
                                                     <i className="bi bi-star-fill" aria-hidden="true" />
@@ -1073,42 +1096,9 @@ const Training = () => {
 
     const renderSummary = () => (
         <div className="card shadow-sm p-4">
-            <h5 className="mb-3">Set complete</h5>
-
             {summary ? (
                 <>
-                    <div className="row g-3 mb-3">
-                        <div className="col-6 col-md-3">
-                            <div className="training-stat accent-teal">
-                                <div className="training-stat-value">
-                                    {summary.correctCount}/{summary.total}
-                                </div>
-                                <div className="training-stat-label">Correct</div>
-                            </div>
-                        </div>
-                        <div className="col-6 col-md-3">
-                            <div className="training-stat accent-green">
-                                <div className="training-stat-value">+{summary.totalXp}</div>
-                                <div className="training-stat-label">XP earned</div>
-                            </div>
-                        </div>
-                        <div className="col-6 col-md-3">
-                            <div className="training-stat accent-amber">
-                                <div className="training-stat-value">+{summary.pointsAwarded}</div>
-                                <div className="training-stat-label">Points</div>
-                            </div>
-                        </div>
-                        <div className="col-6 col-md-3">
-                            <div className="training-stat accent-plum">
-                                <div className="training-stat-value">{summary.automaticCount}</div>
-                                <div className="training-stat-label">Facts automatic</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* The headline result of the set. A count is a number;
-                        naming the facts is the thing they actually achieved,
-                        and it is what makes the grid filling in feel earned. */}
+                    {/* The payoff: the facts themselves, not a count of them. */}
                     {summary.automaticFacts?.length > 0 && (
                         <div className="training-earned mb-3">
                             <div className="training-earned-title">
@@ -1124,44 +1114,82 @@ const Training = () => {
                         </div>
                     )}
 
-                    {summary.itemsAwarded > 0 && (
-                        <p className="mb-2">
-                            {summary.itemsAwarded === 1
-                                ? "A snack for your pet is in your inventory."
-                                : `${summary.itemsAwarded} snacks for your pet are in your inventory.`}
-                        </p>
-                    )}
+                    {/* The screen used to open with a heading and close with
+                        four sentences of prose, which a kid reads none of.
+                        Everything that was a sentence is a pill now, so the
+                        whole result is scannable. */}
+                    <div className="row g-4 align-items-center mb-4">
+                        <div className="col-12 col-sm-5 text-center">{renderPet()}</div>
 
-                    {summary.pointsCapped && (
-                        <p className="text-muted">
-                            You've earned all {options?.rewards?.maxPointsPerDay} training points for
-                            today. Practice still earns XP for your pet.
-                        </p>
-                    )}
+                        <div className="col-12 col-sm-7 text-center text-sm-start">
+                            <div className="training-summary-score">
+                                {summary.correctCount}
+                                <span className="training-summary-of">/{summary.total}</span>
+                            </div>
+                            <div className="training-summary-sub">correct</div>
 
-                    {summary.bestStreak > 1 && (
-                        <p className="mb-2">
-                            Best run: <strong>{summary.bestStreak} in a row</strong>.
-                        </p>
-                    )}
+                            <div className="training-summary-pills">
+                                <span className="training-pill pill-green">
+                                    <i className="bi bi-lightning-charge-fill" aria-hidden="true" />
+                                    +{summary.totalXp} XP
+                                </span>
 
-                    {summary.tooFastCount > 0 && (
-                        <p className="text-muted mb-2">
-                            {summary.tooFastCount}{" "}
-                            {summary.tooFastCount === 1 ? "answer was" : "answers were"} too quick to
-                            count. Those earn nothing — take a moment to read each question.
-                        </p>
-                    )}
+                                {summary.pointsAwarded > 0 && (
+                                    <span className="training-pill pill-amber">
+                                        <i className="bi bi-coin" aria-hidden="true" />
+                                        +{summary.pointsAwarded} points
+                                    </span>
+                                )}
 
-                    {summary.perfect && <p className="mb-2">No mistakes in that set.</p>}
+                                {summary.itemsAwarded > 0 && (
+                                    <span className="training-pill pill-amber">
+                                        <img className="token-icon" src={BATTLE_TOKEN_IMAGE} alt="" />
+                                        {summary.itemsAwarded} battle token
+                                        {summary.itemsAwarded === 1 ? "" : "s"}
+                                    </span>
+                                )}
+
+                                {summary.bestStreak > 2 && (
+                                    <span className="training-pill pill-rust">
+                                        <i className="bi bi-fire" aria-hidden="true" />
+                                        {summary.bestStreak} in a row
+                                    </span>
+                                )}
+
+                                {summary.perfectDrop && (
+                                    <span className="training-pill pill-amber">
+                                        <i className="bi bi-stars" aria-hidden="true" />
+                                        {summary.perfectDrop.name}
+                                    </span>
+                                )}
+
+                                {summary.perfect && (
+                                    <span className="training-pill pill-green">
+                                        <i className="bi bi-check-circle-fill" aria-hidden="true" />
+                                        Perfect
+                                    </span>
+                                )}
+
+                                {summary.pointsCapped && (
+                                    <span className="training-pill pill-quiet">
+                                        Daily points done
+                                    </span>
+                                )}
+
+                                {summary.tooFastCount > 0 && (
+                                    <span className="training-pill pill-quiet">
+                                        {summary.tooFastCount} too quick to count
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
                 </>
             ) : (
                 <p className="text-muted">That set is finished.</p>
             )}
 
-            {/* "Practice again" is the action this screen exists to offer, so
-                it is sized and colored as such -- the two were the same
-                weight before and both read as footer links. */}
             <div className="training-summary-actions">
                 <button
                     className="btn btn-primary training-bigbtn"
@@ -1180,11 +1208,7 @@ const Training = () => {
 
             {grid && (
                 <div className="mt-4">
-                    <MasteryGrid
-                        grid={grid}
-                        masteryNames={grid.masteryNames}
-                        criteria={grid.masteryCriteria}
-                    />
+                    <MasteryGrid grid={grid} masteryNames={grid.masteryNames} />
                 </div>
             )}
         </div>

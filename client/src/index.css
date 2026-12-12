@@ -818,3 +818,13 @@ a.text-decoration-none.card:hover {
   outline: 2px solid var(--color-green);
   outline-offset: 2px;
 }
+
+/* The battle token's own art, standing in for an icon. Sized in em so it
+   matches the text it sits beside wherever it is used, rather than being
+   pinned to one pixel size. */
+.token-icon {
+  height: 1.4em;
+  width: auto;
+  object-fit: contain;
+  vertical-align: -0.3em;
+}

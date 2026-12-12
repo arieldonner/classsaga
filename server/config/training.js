@@ -245,23 +245,43 @@ const MAX_REWARDED_SETS_PER_DAY = 2;
 // => 10 points/day, matching the daily login bonus.
 const MAX_POINTS_PER_DAY = POINTS_PER_SET * MAX_REWARDED_SETS_PER_DAY;
 
-// A consumable handed over each time a fact becomes AUTOMATIC.
+// What training hands over, and when.
 //
-// This closes a loop worth more than the points: math earns food, food feeds
-// the pet, the pet levels. Hanging it off mastery rather than off finishing a
-// set is strictly better, for two reasons:
+// The scarcity is inverted on purpose: the COMMON reward is the cheaper one.
 //
-//   1. It needs no cap. Mastery is a high-water mark that only moves forward,
-//      so a fact can mint exactly one cake in its lifetime and the lifetime
-//      supply is bounded by the curriculum -- 78 cakes for the whole
-//      multiplication table, and no more, ever. Set completion was repeatable
-//      and had to be capped at 2/day to stop it being farmed.
-//   2. It rewards the thing the feature exists for. Finishing ten questions is
-//      attendance; making 8 x 7 automatic is the actual goal.
+//   every fact made automatic   -> a battle token   (78 over the whole table)
+//   every table finished        -> a cake           (12 over the whole table)
+//   a perfect set               -> one roll on the drop table, capped daily
 //
-// Referenced by ShopItem.key rather than by name so renaming the item in the
-// shop cannot silently break the reward.
-const MASTERY_REWARD_ITEM_KEY = "cake";
+// All three are bounded by the curriculum rather than by time spent, which is
+// the property the whole economy rests on. Items are referenced by ShopItem.key
+// so renaming one in the shop cannot silently break the reward that grants it.
+
+// Earned on each fact reaching AUTOMATIC. Buys one extra battle on a day the
+// free one is already spent.
+//
+// Needs no cap and no idempotency guard of its own: mastery is a high-water
+// mark, so a fact can mint exactly one token in its lifetime. The guard that
+// stops the XP regrind is the same guard that stops a second token.
+const MASTERY_REWARD_ITEM_KEY = "battleToken";
+
+// Earned when every fact in a times table is automatic. Rarer than a token
+// and worth more, which is what makes finishing a table feel like finishing
+// something.
+//
+// The same Cake the shop used to sell, not a second near-identical item. It
+// now grants +1 to all three battle stats, and a permanent stat boost cannot
+// also be purchasable: no price bounds it, so points would buy unlimited
+// battle power. Earned-only is the bound.
+const TABLE_REWARD_ITEM_KEY = "cake";
+
+// One roll when a set is finished with no mistakes, and only while the day
+// still has point-earning sets left -- the same gate as the points and the
+// accuracy bonus, so perfect sets cannot be farmed indefinitely.
+const PERFECT_SET_DROPS = [
+    { key: "battleToken", chance: 0.3 },
+    { key: null, chance: 0.3 },  // a random active consumable
+];
 
 // Plain-language explanation of the mastery ladder, built FROM the constants
 // above rather than written out separately -- otherwise changing
@@ -315,4 +335,6 @@ module.exports = {
     MAX_REWARDED_SETS_PER_DAY,
     MAX_POINTS_PER_DAY,
     MASTERY_REWARD_ITEM_KEY,
+    TABLE_REWARD_ITEM_KEY,
+    PERFECT_SET_DROPS,
 };

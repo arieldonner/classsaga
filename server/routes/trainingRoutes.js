@@ -16,6 +16,7 @@ const {
     MASTERY_NAMES,
     MASTERY_STREAK,
     MIN_PLAUSIBLE_MS,
+    TABLE_REWARD_ITEM_KEY,
     streakBonusFor,
     MODES,
     DEFAULT_MODE,
@@ -32,6 +33,7 @@ const {
     applyAnswer,
     awardPetXp,
     grantRewardItem,
+    tablesCompletedBy,
     completeSet,
     buildGrid,
 } = require("../services/trainingService");
@@ -333,6 +335,21 @@ router.post("/session/:id/answer", protect, async (req, res) => {
 
         if (itemAwarded) question.itemKey = itemAwarded.key;
 
+        // Finishing a fact can finish a whole table, which is the bigger
+        // prize. Checked only on the answer that made a fact automatic, and
+        // only for the two tables that fact belongs to.
+        const tablesFinished = becameAutomatic
+            ? await tablesCompletedBy(req.user._id, session.operation, {
+                  a: question.a,
+                  b: question.b,
+              })
+            : [];
+
+        const tableAward =
+            tablesFinished.length > 0
+                ? await grantRewardItem(req.user._id, TABLE_REWARD_ITEM_KEY)
+                : null;
+
         session.cursor = index + 1;
 
         // Requeue a missed fact a couple of questions later. This REPLACES a
@@ -401,6 +418,8 @@ router.post("/session/:id/answer", protect, async (req, res) => {
             advanced: result.advanced,
             becameAutomatic,
             itemAwarded,
+            tablesFinished,
+            tableAward,
             timed: result.timed,
             fast: result.fast,
             // How close this fact now is to the next rung. Lets the drill say

@@ -12,6 +12,7 @@ const LABELS = {
     accessory: "Accessories",
     background: "Backgrounds",
     pet: "Pets",
+    token: "Tokens",
 };
 
 const withAll = (keys) => [
@@ -19,7 +20,8 @@ const withAll = (keys) => [
     ...keys.map((key) => ({ key, label: LABELS[key] })),
 ];
 
-// The shop sells every category, pets included.
+// Battle tokens are sold, but one item type does not earn its own filter --
+// they show under All in both lists.
 export const SHOP_FILTERS = withAll([
     "food",
     "toy",
@@ -33,6 +35,9 @@ export const SHOP_FILTERS = withAll([
 // creates a Pet document and returns before any InventoryItem is written
 // (see the itemType === "pet" branch in server/routes/shopRoutes.js), so a pet
 // can never appear in inventory. A filter for it would always read zero.
+// No "Tokens" filter: one item type does not earn a filter of its own, and
+// tokens still show under All. If battle items ever become a group, this is
+// where a "Battle" filter would go.
 export const INVENTORY_FILTERS = withAll([
     "food",
     "toy",

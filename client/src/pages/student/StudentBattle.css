@@ -113,3 +113,34 @@
   55%  { translate: -50% -70%; opacity: 1; scale: 1.18 1.18; }
   100% { translate: -50% -55%; opacity: 1; scale: 1 1; }
 }
+/* The status line. A flex row, so the label, the token art and the count sit
+   on one centre line instead of on the text baseline. */
+.battle-status-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Tokens held, beside the daily battle status. */
+.battle-token-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  color: var(--color-amber-ink);
+}
+
+.battle-token-note .bi {
+  color: var(--color-amber);
+}
+
+/* Nothing left to spend: still a count, just not one worth highlighting. */
+.battle-token-note.is-empty {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.battle-token-note.is-empty .token-icon {
+  opacity: 0.45;
+}

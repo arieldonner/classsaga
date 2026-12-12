@@ -26,12 +26,16 @@ const shopItemSchema = new mongoose.Schema(
         },
         category: {
             type: String,
-            enum: ["food", "toy", "care", "background", "accessory", "pet"],
+            // A "token" buys an extra fight on a day the free battle is
+            // spent. Earned in Training, and also sold.
+            enum: ["food", "toy", "care", "background", "accessory", "pet", "token"],
             required: true,
         },
         itemType: {
             type: String,
-            enum: ["consumable", "cosmetic", "pet"],
+            // A token is spent, but not ON the pet -- it is consumed by the
+            // battle route, so it must not offer the inventory's Use button.
+            enum: ["consumable", "cosmetic", "pet", "token"],
             required: true,
         },
         cost: {
