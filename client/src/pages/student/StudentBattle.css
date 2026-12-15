@@ -122,25 +122,42 @@
   gap: 0.5rem;
 }
 
-/* Tokens held, beside the daily battle status. */
-.battle-token-note {
+/* Battle status badges.
+ *
+ * Defined here rather than reusing the training page's pills: those live in
+ * Training.css, and borrowing them would make this page depend on that
+ * stylesheet being in the bundle. */
+.battle-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-border);
+  background: var(--color-parchment);
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.battle-pill.pill-ready {
+  background: var(--wash-green);
+  border-color: var(--color-green);
+  color: var(--color-green-ink);
+}
+
+.battle-pill.pill-tokens {
+  background: var(--wash-amber);
+  border-color: var(--color-amber);
   color: var(--color-amber-ink);
 }
 
-.battle-token-note .bi {
-  color: var(--color-amber);
-}
-
 /* Nothing left to spend: still a count, just not one worth highlighting. */
-.battle-token-note.is-empty {
+.battle-pill.pill-spent {
+  background: var(--color-panel);
   color: var(--color-muted);
   font-weight: 600;
 }
 
-.battle-token-note.is-empty .token-icon {
+.battle-pill.pill-spent .token-icon {
   opacity: 0.45;
 }

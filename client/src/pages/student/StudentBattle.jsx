@@ -387,23 +387,33 @@ export default function StudentBattle() {
                                     matters then is how many tokens are left. */}
                                 <div className="battle-status-line">
                                     {!battleStatus.dailyBattleUsed ? (
-                                        <>
-                                            <span className="fw-semibold">Daily Battle:</span>
-                                            <span className="text-success">Available (Free)</span>
-                                        </>
+                                        /* A badge rather than "label: value".
+                                           The used state already reads as a
+                                           badge with the token art in it, so
+                                           plain text here left the two states
+                                           looking like different kinds of
+                                           thing. */
+                                        <span className="battle-pill pill-ready">
+                                            <i className="bi bi-lightning-charge-fill" aria-hidden="true" />
+                                            Free battle ready
+                                        </span>
                                     ) : (
+                                        /* No "daily battle used" line: the
+                                           absence of the green badge, plus a
+                                           button reading "Use a Token", says
+                                           it already.
+
+                                           Zero is shown as a count rather than
+                                           as advice -- tokens come from
+                                           Training or the shop, and a student
+                                           who has already automated every fact
+                                           cannot act on being told to practise. */
                                         <>
-                                            <span className="text-muted">Daily battle used</span>
-                                            {/* Zero is shown the same way as any
-                                                other count rather than being
-                                                swapped for advice. Tokens come
-                                                from Training or the shop, and a
-                                                student with every fact already
-                                                automatic cannot act on being
-                                                told to go and practise. */}
                                             <span
-                                                className={`battle-token-note ${
-                                                    battleStatus.tokensHeld > 0 ? "" : "is-empty"
+                                                className={`battle-pill ${
+                                                    battleStatus.tokensHeld > 0
+                                                        ? "pill-tokens"
+                                                        : "pill-spent"
                                                 }`}
                                             >
                                                 <img
