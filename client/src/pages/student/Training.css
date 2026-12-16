@@ -497,17 +497,20 @@
    what stops the summary -- the payoff screen of the whole feature -- from
    being four identical beige boxes. */
 
-/* A green edge on the question panel and on BOTH disclosures on the setup
-   screen. The two disclosures are peers -- one configures, one explains -- so
-   they get identical treatment; `.training-picker` was passed as a class and
-   never given a rule, which is why only one of them had the edge.
+/* Every card on this page carries the same green edge, in the same place.
  *
- * No bottom margin on either: CollapsibleSection brings mt-4 and so does the
- * card after them, so every gap down the page is the same 1.5rem. The extra
- * margin here dated from when this section was last on the page. */
+ * The disclosures used to take it on the LEFT while the hero, the operation
+ * picker and the question panel took it on top, on the reasoning that primary
+ * and secondary cards should look different. In a column of cards that just
+ * reads as two unrelated decisions rather than a hierarchy, so they are all
+ * top edges now.
+ *
+ * No bottom margin on the disclosures: CollapsibleSection brings mt-4 and so
+ * does the card after them, so every gap down the page is the same 1.5rem. */
 .training-howto,
-.training-picker {
-  border-left: 6px solid var(--color-green) !important;
+.training-picker,
+.training-facts-card {
+  border-top: 5px solid var(--color-green) !important;
 }
 
 .training-question-card {
@@ -994,6 +997,9 @@
    so it sits a level above rather than inside the pet panel. */
 .training-ops-card {
   border-top: 5px solid var(--color-green) !important;
+  /* The hero below has no top margin and this card had no bottom one, so the
+     two sat flush. 1.5rem is what mt-4 gives every other gap on the page. */
+  margin-bottom: 1.5rem;
 }
 
 /* auto-fit rather than four fixed columns, so middle-school topics can be

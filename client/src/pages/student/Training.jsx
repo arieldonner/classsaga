@@ -830,7 +830,7 @@ const Training = () => {
             </CollapsibleSection>
 
             {grid && (
-                <div className="card shadow-sm p-4 mt-4">
+                <div className="card shadow-sm p-4 mt-4 training-facts-card">
                     <h5 className="mb-3">My {operation?.name?.toLowerCase() ?? "math"} facts</h5>
                     <MasteryGrid grid={grid} masteryNames={grid.masteryNames} />
                 </div>

@@ -828,3 +828,113 @@ a.text-decoration-none.card:hover {
   object-fit: contain;
   vertical-align: -0.3em;
 }
+
+/* ---- Achievements page -------------------------------------------------- */
+
+.achievement-summary {
+  border-top: 5px solid var(--color-amber) !important;
+}
+
+.achievement-count {
+  font-size: clamp(3rem, 10vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-amber-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.achievement-count-of {
+  font-size: 0.45em;
+  color: var(--color-muted);
+  margin-left: 0.1em;
+}
+
+.achievement-count-label {
+  font-size: 1.1rem;
+  color: var(--color-muted);
+}
+
+.achievement-points {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border: 2px solid var(--color-amber);
+  border-radius: 999px;
+  background: var(--wash-amber);
+  color: var(--color-amber-ink);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* One row per tier. A single total cannot say whether seven unlocks are seven
+   bronzes or a gold; three bars can. */
+.achievement-tally {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.achievement-tally-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.achievement-tally-dot {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  border: 1px solid rgba(61, 43, 31, 0.25);
+  flex: 0 0 auto;
+}
+
+.achievement-tally-name {
+  width: 3.75rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.achievement-tally-count {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  min-width: 2.75rem;
+  text-align: right;
+}
+
+/* The nearest few, as cards rather than another row in the list. */
+.achievement-near {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.achievement-near-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.achievement-near-name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.achievement-near-gap {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-green-ink);
+}
+
+/* A family with every tier earned should look finished rather than identical
+   to one that has not been started. */
+.achievement-done {
+  background: var(--wash-amber) !important;
+  border-color: var(--color-amber) !important;
+}
