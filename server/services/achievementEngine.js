@@ -26,7 +26,7 @@ const gatherMetrics = async (studentId) => {
     // raw string here would silently match nothing.
     const sid = new mongoose.Types.ObjectId(String(studentId));
 
-    const [careAgg, pets, battle, itemsOwned, pointAgg, factsMastered, perfectSets] = await Promise.all([
+    const [careAgg, pets, battle, itemsOwned, pointAgg, factsByOp, perfectSets] = await Promise.all([
         // One pass over DailyCareLog feeds three different families.
         DailyCareLog.aggregate([
             { $match: { student: sid } },
@@ -69,9 +69,16 @@ const gatherMetrics = async (studentId) => {
             { $match: { student: sid, type: "award" } },
             { $group: { _id: null, total: { $sum: "$amount" } } },
         ]),
+        // Grouped by operation, because the achievements are now per
+        // operation -- a single total let addition facts advance a
+        // multiplication achievement.
+        //
         // highestLevel, not level: a fact demoted by a later slip must not
         // contradict an earn record that can never be revoked.
-        MathFactMastery.countDocuments({ student: sid, highestLevel: MASTERY.AUTOMATIC }),
+        MathFactMastery.aggregate([
+            { $match: { student: sid, highestLevel: MASTERY.AUTOMATIC } },
+            { $group: { _id: "$operation", count: { $sum: 1 } } },
+        ]),
         TrainingSession.countDocuments({ student: sid, perfect: true }),
     ]);
 
@@ -80,6 +87,8 @@ const gatherMetrics = async (studentId) => {
     // Student level is derived here from the same pets query rather than
     // calling getStudentLevel(), which would repeat the lookup.
     const totalXp = pets.reduce((sum, pet) => sum + petLifetimeXp(pet), 0);
+
+    const automaticBy = Object.fromEntries(factsByOp.map((row) => [row._id, row.count]));
 
     return {
         careActions: care.careActions ?? 0,
@@ -91,7 +100,10 @@ const gatherMetrics = async (studentId) => {
         itemsOwned,
         pointsEarned: pointAgg[0]?.total ?? 0,
         trainingQuestions: care.trainingQuestions ?? 0,
-        factsMastered,
+        factsAdd: automaticBy.add ?? 0,
+        factsSub: automaticBy.sub ?? 0,
+        factsMul: automaticBy.mul ?? 0,
+        factsDiv: automaticBy.div ?? 0,
         perfectSets,
     };
 };

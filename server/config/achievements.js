@@ -125,19 +125,68 @@ const ACHIEVEMENTS = [
             { threshold: 1000, points: 50, cosmeticKey: null },
         ],
     },
+    // One family per operation.
+    //
+    // There used to be a single `factsMastered` counting every operation at
+    // once, under the name "Times Table" -- so mastering addition facts
+    // advanced a multiplication achievement. Splitting it is a METRIC change,
+    // which per the rule above means new keys: the old earns are orphaned and
+    // never read again, and the points already granted stay with the student.
+    //
+    // Thresholds are the same for all four even though the commutative
+    // operations have 78 facts and the others 144. 60 is reachable in every
+    // one of them, which is what matters; division and subtraction simply
+    // have more headroom above it.
     {
-        key: "factsMastered",
+        key: "factsAdd",
+        name: "Addition Facts",
+        icon: "bi-plus-lg",
+        metric: "factsAdd",
+        describe: (n) => `Make ${n} addition facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "factsSub",
+        name: "Subtraction Facts",
+        icon: "bi-dash-lg",
+        metric: "factsSub",
+        describe: (n) => `Make ${n} subtraction facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "factsMul",
         name: "Times Table",
-        icon: "bi-grid-3x3-gap-fill",
-        metric: "factsMastered",
-        describe: (n) => `Make ${n} math facts automatic`,
-        // Counts facts at AUTOMATIC by their HIGH-WATER MARK, so a later slip
-        // can never contradict an earn record that is permanent.
-        //
-        // Thresholds are deliberately reachable inside multiplication alone
-        // (78 commutative facts in 1-12). Adding addition and division later
-        // only makes this family easier, which is safe -- RAISING a threshold
-        // is what would force a key change.
+        icon: "bi-x-lg",
+        metric: "factsMul",
+        describe: (n) => `Make ${n} multiplication facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "factsDiv",
+        name: "Division Facts",
+        icon: "bi-slash-lg",
+        metric: "factsDiv",
+        describe: (n) => `Make ${n} division facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
         tiers: [
             { threshold: 10, points: 10 },
             { threshold: 30, points: 25 },

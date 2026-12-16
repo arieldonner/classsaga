@@ -24,6 +24,16 @@ import { BATTLE_TOKEN_IMAGE } from "../../utils/items";
 // Correct answers auto-advance. A miss waits for a click, so the right answer
 // is actually read rather than skipped past.
 //
+const OPERATION_STORAGE_KEY = "student.training.operation";
+
+const readStoredOperation = () => {
+    try {
+        return localStorage.getItem(OPERATION_STORAGE_KEY);
+    } catch {
+        return null;
+    }
+};
+
 const Training = () => {
     const [options, setOptions] = useState(null);
     const [phase, setPhase] = useState("setup"); // setup | drill | summary | grid
@@ -31,6 +41,7 @@ const Training = () => {
     const [busy, setBusy] = useState(false);
 
     // Setup choices
+    const [operationKey, setOperationKey] = useState(readStoredOperation);
     const [mode, setMode] = useState("input");
     const [focus, setFocus] = useState([]); // empty = whole table
 
@@ -91,9 +102,11 @@ const Training = () => {
         }
     }, []);
 
-    const loadGrid = useCallback(async () => {
+    const loadGrid = useCallback(async (opKey) => {
+        if (!opKey) return;
+
         try {
-            const res = await api.get("/api/training/grid");
+            const res = await api.get("/api/training/grid", { params: { operation: opKey } });
             setGrid(res.data);
         } catch {
             // The grid is a progress surface, not load-bearing for drilling.
@@ -102,7 +115,6 @@ const Training = () => {
 
     useEffect(() => {
         loadOptions();
-        loadGrid();
 
         api.get("/api/pets/my-pet")
             .then((res) => setPet(res.data))
@@ -113,7 +125,7 @@ const Training = () => {
         api.get("/api/inventory/equipment")
             .then((res) => setEquipment(res.data || {}))
             .catch(() => setEquipment({}));
-    }, [loadOptions, loadGrid]);
+    }, [loadOptions]);
 
     // The pet turns around now and then.
     //
@@ -159,10 +171,24 @@ const Training = () => {
         petReactionRef.current = petReaction;
     }, [petReaction]);
 
-    const operation = useMemo(
-        () => options?.operations?.find((op) => op.key === (options?.defaults?.operation ?? "mul")),
-        [options]
-    );
+    const operation = useMemo(() => {
+        const ops = options?.operations ?? [];
+
+        return (
+            ops.find((op) => op.key === operationKey) ??
+            ops.find((op) => op.key === options?.defaults?.operation) ??
+            ops[0]
+        );
+    }, [options, operationKey]);
+
+    // Fetches on first resolve and on every switch.
+    //
+    // Must come after `operation` is declared: a dependency array is evaluated
+    // during render, so an effect placed above the useMemo reads the const
+    // before it is initialized and throws.
+    useEffect(() => {
+        loadGrid(operation?.key);
+    }, [operation?.key, loadGrid]);
 
     // Per-table mastery, derived from the grid the page already loaded rather
     // than asking the server for a second shape of the same data.
@@ -178,8 +204,13 @@ const Training = () => {
             let total = 0;
 
             operation.selectable.forEach((partner) => {
-                const a = Math.min(value, partner);
-                const b = Math.max(value, partner);
+                // Same rule as the grid: a commutative operation stores one
+                // record per unordered pair, so the pair is sorted. Division
+                // and subtraction store every ordered pair, and the table is
+                // the ROW -- "divide by 8" is (8, anything), never (anything,
+                // 8). Sorting those would count another table's facts.
+                const a = operation.commutative ? Math.min(value, partner) : value;
+                const b = operation.commutative ? Math.max(value, partner) : partner;
                 const cell = byFact.get(`${a}:${b}`);
 
                 if (!cell) return;
@@ -239,6 +270,22 @@ const Training = () => {
         setFocus(weakestTables);
     }, [weakestTables]);
 
+    const chooseOperation = (key) => {
+        if (key === operation?.key) return;
+
+        setOperationKey(key);
+
+        try {
+            localStorage.setItem(OPERATION_STORAGE_KEY, key);
+        } catch {
+            // A remembered preference is not worth breaking the page over.
+        }
+
+        setFocus([]);
+        focusTouchedRef.current = false;
+        setGrid(null);
+    };
+
     const toggleFocus = (value) => {
         focusTouchedRef.current = true;
 
@@ -292,13 +339,13 @@ const Training = () => {
             setFeedback(null);
             setChosen(null);
             setPetReaction("celebrating");
-            loadGrid();
+            loadGrid(operation?.key);
             loadOptions();
             return;
         }
 
         goToNext();
-    }, [feedback, goToNext, loadGrid, loadOptions]);
+    }, [feedback, goToNext, loadGrid, loadOptions, operation?.key]);
 
     const submit = async (value) => {
         if (busy || feedback || !question) return;
@@ -424,7 +471,7 @@ const Training = () => {
 
         setSession(null);
         setPhase("setup");
-        loadGrid();
+        loadGrid(operation?.key);
         loadOptions();
     };
 
@@ -546,6 +593,29 @@ const Training = () => {
              *
              * So: pet, XP, one big button. Everything needed to start is here
              * and nothing has to be read to do it. */}
+            <div className="card shadow-sm p-3 training-ops-card">
+            {/* The operation picker sits above everything, because it
+                changes what the rest of the screen means: the tables, the
+                grid and the facts are all per operation. Four big targets
+                with the symbol on them -- a student picks "x" faster than
+                they read "Multiplication". */}
+            <div className="training-ops" role="tablist" aria-label="What to practice">
+                {(options?.operations ?? []).map((op) => (
+                    <button
+                        key={op.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={operation?.key === op.key}
+                        className={`training-op ${operation?.key === op.key ? "is-active" : ""}`}
+                        onClick={() => chooseOperation(op.key)}
+                    >
+                        <span className="training-op-symbol">{op.symbol}</span>
+                        <span className="training-op-name">{op.name}</span>
+                    </button>
+                ))}
+            </div>
+            </div>
+
             <div className="card shadow-sm p-4 training-hero">
                 <div className="row g-4 align-items-center">
                     <div className="col-12 col-sm-5 text-center">{renderPet()}</div>
@@ -719,15 +789,18 @@ const Training = () => {
                 className="training-howto"
             >
                 <ul className="training-howto-list mb-3">
-                    <li>Pick your numbers, then answer {options?.setLength ?? 10} questions.</li>
+                    <li>
+                        Pick what to practice and which numbers, then answer{" "}
+                        {options?.setLength ?? 10} questions.
+                    </li>
                     <li>Every right answer gives your pet XP straight away.</li>
                     <li>
                         Make a fact <strong>Automatic</strong> and you earn a{" "}
                         <strong>battle token</strong> — one extra fight, any day you want it.
                     </li>
                     <li>
-                        Finish a whole times table and your pet gets a <strong>cake</strong> —
-                        +1 to every battle stat.
+                        Finish a whole table and your pet gets a <strong>cake</strong> — +1 to
+                        every battle stat.
                     </li>
                     <li>
                         Finish a set for <strong>{pointsPerSet} points</strong> (first{" "}
@@ -758,7 +831,7 @@ const Training = () => {
 
             {grid && (
                 <div className="card shadow-sm p-4 mt-4">
-                    <h5 className="mb-3">My facts</h5>
+                    <h5 className="mb-3">My {operation?.name?.toLowerCase() ?? "math"} facts</h5>
                     <MasteryGrid grid={grid} masteryNames={grid.masteryNames} />
                 </div>
             )}
@@ -978,9 +1051,13 @@ const Training = () => {
                                                     </span>
                                                     {feedback.tableAward && (
                                                         <span className="training-mastered-item">
-                                                            {feedback.tableAward.imageKey && (
-                                                                <img src={feedback.tableAward.imageKey} alt="" />
-                                                            )}
+                                                            <img
+                                                                src={
+                                                                    feedback.tableAward.imageKey ||
+                                                                    BATTLE_TOKEN_IMAGE
+                                                                }
+                                                                alt=""
+                                                            />
                                                             +1 {feedback.tableAward.name}
                                                         </span>
                                                     )}
@@ -1098,22 +1175,6 @@ const Training = () => {
         <div className="card shadow-sm p-4">
             {summary ? (
                 <>
-                    {/* The payoff: the facts themselves, not a count of them. */}
-                    {summary.automaticFacts?.length > 0 && (
-                        <div className="training-earned mb-3">
-                            <div className="training-earned-title">
-                                <i className="bi bi-star-fill" aria-hidden="true" /> Now automatic
-                            </div>
-                            <div className="d-flex flex-wrap gap-2 mt-2">
-                                {summary.automaticFacts.map((f) => (
-                                    <span key={`${f.a}:${f.b}`} className="training-earned-fact">
-                                        {f.a} {symbol} {f.b} = {f.answer}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
                     {/* The screen used to open with a heading and close with
                         four sentences of prose, which a kid reads none of.
                         Everything that was a sentence is a pill now, so the
@@ -1126,6 +1187,7 @@ const Training = () => {
                                 {summary.correctCount}
                                 <span className="training-summary-of">/{summary.total}</span>
                             </div>
+
                             <div className="training-summary-sub">correct</div>
 
                             <div className="training-summary-pills">
@@ -1141,14 +1203,6 @@ const Training = () => {
                                     </span>
                                 )}
 
-                                {summary.itemsAwarded > 0 && (
-                                    <span className="training-pill pill-amber">
-                                        <img className="token-icon" src={BATTLE_TOKEN_IMAGE} alt="" />
-                                        {summary.itemsAwarded} battle token
-                                        {summary.itemsAwarded === 1 ? "" : "s"}
-                                    </span>
-                                )}
-
                                 {summary.bestStreak > 2 && (
                                     <span className="training-pill pill-rust">
                                         <i className="bi bi-fire" aria-hidden="true" />
@@ -1156,14 +1210,9 @@ const Training = () => {
                                     </span>
                                 )}
 
-                                {summary.perfectDrop && (
-                                    <span className="training-pill pill-amber">
-                                        <i className="bi bi-stars" aria-hidden="true" />
-                                        {summary.perfectDrop.name}
-                                    </span>
-                                )}
-
-                                {summary.perfect && (
+                                {/* Suppressed when there is a drop, since the
+                                    callout below already leads with it. */}
+                                {summary.perfect && !summary.perfectDrop && (
                                     <span className="training-pill pill-green">
                                         <i className="bi bi-check-circle-fill" aria-hidden="true" />
                                         Perfect
@@ -1182,9 +1231,67 @@ const Training = () => {
                                     </span>
                                 )}
                             </div>
+
+                        {/* A found item needs saying, not naming. "Green Bacon"
+                            in a pill tells a student nothing about what happened
+                            or why they got it. */}
+                        {summary.perfectDrop && (
+                            <div className="training-found mb-3">
+                                <div className="training-found-title">
+                                    <i className="bi bi-stars" aria-hidden="true" /> Perfect set!
+                                </div>
+                                <div className="training-found-body">
+                                    {summary.perfectDrop.imageKey && (
+                                        <img src={summary.perfectDrop.imageKey} alt="" />
+                                    )}
+                                    <span>
+                                        You found a <strong>{summary.perfectDrop.name}</strong> — it's in
+                                        your inventory.
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* The payoff: the facts themselves, not a count of them. */}
+                        {summary.automaticFacts?.length > 0 && (
+                            <div className="training-earned mb-3">
+                                <div className="training-earned-head">
+                                    <span className="training-earned-title">
+                                        <i className="bi bi-star-fill" aria-hidden="true" /> Now
+                                        automatic
+                                    </span>
+
+                                    {/* A token is earned per fact made
+                                        automatic, so the count belongs beside
+                                        the facts that earned it -- as a pill it
+                                        was a number with nothing to tie it
+                                        to. Driven by what was actually
+                                        granted, not by the fact count, so a
+                                        missing shop item cannot make this
+                                        claim a token that was never given. */}
+                                    {summary.itemsAwarded > 0 && (
+                                        <span className="training-earned-tokens">
+                                            <img
+                                                className="token-icon"
+                                                src={BATTLE_TOKEN_IMAGE}
+                                                alt=""
+                                            />
+                                            +{summary.itemsAwarded} battle token
+                                            {summary.itemsAwarded === 1 ? "" : "s"}
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="d-flex flex-wrap gap-2 mt-2">
+                                    {summary.automaticFacts.map((f) => (
+                                        <span key={`${f.a}:${f.b}`} className="training-earned-fact">
+                                            {f.a} {symbol} {f.b} = {f.answer}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                            )}
                         </div>
                     </div>
-
                 </>
             ) : (
                 <p className="text-muted">That set is finished.</p>

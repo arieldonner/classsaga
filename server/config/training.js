@@ -26,28 +26,100 @@
 // remainders and negative answers, which are wrong for early grades. It also
 // means 8 x 7 and 56 / 8 share one mastery record, which is correct: they are
 // the same piece of knowledge.
+// A FACT is always a pair (a, b). What changes per operation is how that pair
+// is read out and what counts as the answer.
+//
+// Subtraction and division are generated from their inverses rather than
+// directly, which is what keeps every answer whole and non-negative:
+//
+//   mul  (a, b) shows  a  x  b        answer a*b
+//   div  (a, b) shows a*b /  a        answer b      a is the divisor
+//   add  (a, b) shows  a  +  b        answer a+b
+//   sub  (a, b) shows a+b -  a        answer b      a is the subtrahend
+//
+// So `a` is always the number the student chose to drill -- their 8 times
+// table, dividing by 8, adding 8, subtracting 8 -- and `b` sweeps the range.
+// One selector shape serves all four.
+//
+// `commutative` decides whether (a, b) and (b, a) are the same fact. They are
+// for multiplication and addition, which halves 144 ordered pairs to 78 and
+// stops a student being asked to master the same knowledge twice. They are
+// NOT for division and subtraction: 56 / 8 and 56 / 7 are different retrievals
+// and a student can have one automatic without the other.
 const OPERATIONS = {
+    add: {
+        key: "add",
+        name: "Addition",
+        symbol: "+",
+        focusLabel: "add",
+        focusPrefix: "+",
+        commutative: true,
+        selectable: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        gridRowLabel: "First number",
+        gridColLabel: "Second number",
+        partnerRange: [1, 12],
+        answer: (a, b) => a + b,
+        display: (a, b) => [a, b],
+    },
+
+    sub: {
+        key: "sub",
+        name: "Subtraction",
+        symbol: "-",
+        focusLabel: "subtract",
+        focusPrefix: "-",
+        commutative: false,
+        selectable: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        gridRowLabel: "Subtract",
+        gridColLabel: "Answer",
+        partnerRange: [1, 12],
+        // Built from a + b = c, then asked backwards, so it never goes
+        // negative. Stored as (subtrahend, difference), shown as the sum minus
+        // the subtrahend.
+        answer: (a, b) => b,
+        display: (a, b) => [a + b, a],
+    },
+
     mul: {
         key: "mul",
         name: "Multiplication",
         symbol: "x",
-        // Commutative: 8 x 7 and 7 x 8 are the same fact, so mastery records
-        // are stored with the operands sorted. This halves 144 ordered pairs
-        // to 78 real facts and stops the student being asked to "master" the
-        // same thing twice.
+        // How the focus selector should read for this operation.
+        focusLabel: "times table",
+        focusPrefix: "",
         commutative: true,
-        // The numbers a student may choose to drill ("just my 8s", "1 to 5").
         selectable: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-        // The other operand is drawn from here regardless of the focus choice.
+        gridRowLabel: "First number",
+        gridColLabel: "Second number",
         partnerRange: [1, 12],
         answer: (a, b) => a * b,
-        // How the question reads on screen. Operand order is randomized at
-        // generation time so a focus of [8] is not always "8 x n".
-        format: (a, b) => `${a} x ${b}`,
+        // The operands AS SHOWN. For a commutative operation they are the
+        // stored pair, and generation randomizes the order so a focus of [8]
+        // is not always "8 x n".
+        display: (a, b) => [a, b],
+    },
+
+    div: {
+        key: "div",
+        name: "Division",
+        symbol: "\u00f7",
+        focusLabel: "divide by",
+        focusPrefix: "÷",
+        // 56 / 8 and 56 / 7 are different facts.
+        commutative: false,
+        selectable: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        gridRowLabel: "Divide by",
+        gridColLabel: "Answer",
+        partnerRange: [1, 12],
+        // Built from a x b = c, then asked backwards, so it never produces a
+        // remainder.
+        answer: (a, b) => b,
+        // Stored as (divisor, quotient) but SHOWN as dividend over divisor --
+        // the pair is the fact's identity, not the question on screen.
+        display: (a, b) => [a * b, a],
     },
 };
-
-const DEFAULT_OPERATION = "mul";
+const DEFAULT_OPERATION = "add";
 
 // ---------------------------------------------------------------------------
 // Mastery
@@ -249,8 +321,8 @@ const MAX_POINTS_PER_DAY = POINTS_PER_SET * MAX_REWARDED_SETS_PER_DAY;
 //
 // The scarcity is inverted on purpose: the COMMON reward is the cheaper one.
 //
-//   every fact made automatic   -> a battle token   (78 over the whole table)
-//   every table finished        -> a cake           (12 over the whole table)
+//   every fact made automatic   -> a battle token  (444 across all four ops)
+//   every table finished        -> a cake           (48 across all four ops)
 //   a perfect set               -> one roll on the drop table, capped daily
 //
 // All three are bounded by the curriculum rather than by time spent, which is
@@ -260,19 +332,23 @@ const MAX_POINTS_PER_DAY = POINTS_PER_SET * MAX_REWARDED_SETS_PER_DAY;
 // Earned on each fact reaching AUTOMATIC. Buys one extra battle on a day the
 // free one is already spent.
 //
+// A token is the right COMMON reward because it is spent rather than kept:
+// 444 of them across the four operations is 444 extra fights, but it is not
+// 444 of anything permanent. The cake, which grants +1 to every battle stat,
+// has to stay on the rare side for exactly that reason.
+//
 // Needs no cap and no idempotency guard of its own: mastery is a high-water
 // mark, so a fact can mint exactly one token in its lifetime. The guard that
 // stops the XP regrind is the same guard that stops a second token.
 const MASTERY_REWARD_ITEM_KEY = "battleToken";
 
-// Earned when every fact in a times table is automatic. Rarer than a token
-// and worth more, which is what makes finishing a table feel like finishing
-// something.
+// Earned when every fact in a table is automatic: 48 across the four
+// operations, against 444 tokens.
 //
-// The same Cake the shop used to sell, not a second near-identical item. It
-// now grants +1 to all three battle stats, and a permanent stat boost cannot
-// also be purchasable: no price bounds it, so points would buy unlimited
-// battle power. Earned-only is the bound.
+// A cake grants +1 to every battle stat permanently, so it belongs here and
+// nowhere more common -- and it cannot be purchasable either, since no price
+// bounds a permanent stat. Earned-only, and only for finishing a whole table,
+// is the bound.
 const TABLE_REWARD_ITEM_KEY = "cake";
 
 // One roll when a set is finished with no mistakes, and only while the day

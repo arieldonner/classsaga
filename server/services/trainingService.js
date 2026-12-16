@@ -86,28 +86,42 @@ const weightedPick = (candidates) => {
 };
 
 // Plausible wrong answers for multiple choice. Near-misses only -- offering
-// 56 against 9, 23 and 71 turns recall into a sanity check. These are the
-// errors the student would actually make: off-by-one-row, off-by-one-column,
-// and the neighbouring multiple.
+// 56 against 9, 23 and 71 turns recall into a sanity check.
+//
+// The candidates differ by operation because the MISTAKES differ. For
+// multiplication and addition the classic slip is landing on the neighbouring
+// row or column, so those answers make the best decoys. For division and
+// subtraction the answer is just `b`, which means perturbing `a` returns the
+// correct answer and the old shared implementation quietly collapsed to
+// answer +/- 1. Their real confusion is different anyway: answering with the
+// number you divided or subtracted BY.
+const nearMisses = (opDef, a, b) => {
+    const answer = opDef.answer(a, b);
+    const candidates = [answer + 1, answer - 1, answer + 2, answer - 2];
+
+    if (opDef.commutative) {
+        candidates.push(
+            opDef.answer(a, b + 1),
+            opDef.answer(a, b - 1),
+            opDef.answer(a + 1, b),
+            opDef.answer(a - 1, b)
+        );
+    } else {
+        // `a` is the divisor or the subtrahend: 56 / 8 answered as 8.
+        candidates.push(a, answer + 3, answer - 3);
+    }
+
+    return candidates;
+};
+
 const buildDistractors = (opDef, a, b, count) => {
     const answer = opDef.answer(a, b);
-
-    const candidates = [
-        opDef.answer(a, b + 1),
-        opDef.answer(a, b - 1),
-        opDef.answer(a + 1, b),
-        opDef.answer(a - 1, b),
-        answer + 10,
-        answer - 10,
-        answer + 1,
-        answer - 1,
-    ];
 
     const picked = [];
     const used = new Set([answer]);
 
     // Shuffle so the same three distractors do not follow a fact around.
-    candidates
+    nearMisses(opDef, a, b)
         .map((value) => ({ value, sort: Math.random() }))
         .sort((x, y) => x.sort - y.sort)
         .forEach(({ value }) => {
@@ -143,15 +157,21 @@ const shuffle = (values) =>
 const buildQuestion = (opDef, mode, fact, { isRetry = false } = {}) => {
     const answer = opDef.answer(fact.a, fact.b);
 
-    // Presentation order is randomized: recall of 8 x 7 should not depend on
-    // the 8 being on the left.
+    // The operands AS SHOWN, which is not the stored pair for division and
+    // subtraction: those are stored by the fact they identify and asked as
+    // their inverse, so (8, 7) is shown as 56 / 8, not 8 / 7.
+    const [left, right] = opDef.display(fact.a, fact.b);
+
+    // Presentation order is randomized for commutative operations: recall of
+    // 8 x 7 should not depend on the 8 being on the left. Never flipped for
+    // the others, where the order IS the question.
     const flip = opDef.commutative && Math.random() < 0.5;
 
     return {
         a: fact.a,
         b: fact.b,
-        shownA: flip ? fact.b : fact.a,
-        shownB: flip ? fact.a : fact.b,
+        shownA: flip ? right : left,
+        shownB: flip ? left : right,
         answer,
         options:
             mode === "choice"
@@ -483,9 +503,18 @@ const tablesCompletedBy = async (studentId, operation, fact) => {
 
     if (!opDef) return [];
 
+    // Which tables this fact could have finished.
+    //
+    // For a commutative operation it belongs to two: 8 x 7 sits in the 8s and
+    // the 7s. For division and subtraction it belongs to ONE -- (a, b) is
+    // "divide by a, answer b", so it is in the a table and has nothing to do
+    // with the b table. Checking b there would test a row this fact is not
+    // even a member of.
+    const candidates = opDef.commutative ? new Set([fact.a, fact.b]) : new Set([fact.a]);
+
     const finished = [];
 
-    for (const value of new Set([fact.a, fact.b])) {
+    for (const value of candidates) {
         const facts = opDef.selectable.map((partner) => canonical(opDef, value, partner));
         const unique = [...new Map(facts.map((f) => [`${f.a}:${f.b}`, f])).values()];
 
@@ -731,6 +760,8 @@ const buildGrid = async (studentId, operationKey) => {
 
             counts[level] += 1;
 
+            const [left, right] = opDef.display(a, b);
+
             cells.push({
                 a,
                 b,
@@ -738,17 +769,31 @@ const buildGrid = async (studentId, operationKey) => {
                 highestLevel: record?.highestLevel ?? MASTERY.UNSEEN,
                 bestLatencyMs: record?.bestLatencyMs ?? null,
                 answer: opDef.answer(a, b),
+                // The fact as it is asked, so a tooltip reads "56 / 8" rather
+                // than the stored pair "8, 7".
+                question: `${left} ${opDef.symbol} ${right}`,
             });
         });
     });
 
     return {
         operation: operationKey,
+        name: opDef.name,
+        symbol: opDef.symbol,
         values,
         cells,
         counts,
         total: cells.length,
         automatic: counts[MASTERY.AUTOMATIC],
+        // The grid has to know this. A commutative operation stores one record
+        // per unordered pair, so the component mirrors the upper triangle;
+        // division and subtraction store every ordered pair and must be read
+        // straight. Mirroring those would show the wrong cell's progress.
+        commutative: Boolean(opDef.commutative),
+        // What the axes mean, which differs per operation: for division a row
+        // is the divisor and a column is the quotient.
+        rowLabel: opDef.gridRowLabel ?? "",
+        colLabel: opDef.gridColLabel ?? "",
     };
 };
 

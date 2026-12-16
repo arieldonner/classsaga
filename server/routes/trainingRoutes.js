@@ -117,6 +117,10 @@ router.get("/options", protect, async (req, res) => {
                 key: op.key,
                 name: op.name,
                 symbol: op.symbol,
+                // How the number picker should read: "times table", "divide
+                // by", "add", "subtract".
+                focusLabel: op.focusLabel,
+                commutative: Boolean(op.commutative),
                 selectable: op.selectable,
                 partnerRange: op.partnerRange,
             })),

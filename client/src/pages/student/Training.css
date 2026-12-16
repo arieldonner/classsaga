@@ -917,6 +917,8 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   justify-content: center;
+  /* Room before the callouts that now sit directly beneath them. */
+  margin-bottom: 1rem;
 }
 
 @media (min-width: 576px) {
@@ -984,4 +986,128 @@
   color: var(--color-amber);
   -webkit-text-stroke: 2px #000;
   paint-order: stroke fill;
+}
+
+/* ---- Operation picker --------------------------------------------------- */
+
+/* Its own card above the hero: it decides what the rest of the screen means,
+   so it sits a level above rather than inside the pet panel. */
+.training-ops-card {
+  border-top: 5px solid var(--color-green) !important;
+}
+
+/* auto-fit rather than four fixed columns, so middle-school topics can be
+   added later and simply wrap onto a second row. The symbol is the big part:
+   a student picks "x" faster than they read "Multiplication". */
+.training-ops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.6rem;
+}
+
+.training-op {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.6rem 0.4rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, border-color 0.12s ease-out;
+}
+
+.training-op:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-green);
+}
+
+.training-op.is-active {
+  background: var(--wash-green);
+  border-color: var(--color-green);
+  box-shadow: inset 0 0 0 2px rgba(90, 122, 74, 0.25);
+}
+
+.training-op-symbol {
+  font-size: clamp(1.5rem, 5vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-green-ink);
+}
+
+.training-op-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.training-op.is-active .training-op-name {
+  color: var(--color-green-ink);
+}
+
+/* On a phone four names will not fit beside each other; the symbols still do
+   and still carry the meaning. */
+@media (max-width: 420px) {
+  .training-op-name {
+    display: none;
+  }
+}
+
+/* A perfect-set find. Same rectangle as "Now automatic", because it is the
+   same kind of thing: something earned, stated rather than labelled. The item
+   name alone in a pill ("Green Bacon") gave no clue what had happened. */
+.training-found {
+  background: var(--wash-amber);
+  border: 2px solid var(--color-amber);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.training-found-title {
+  font-weight: 700;
+  color: var(--color-amber-ink);
+}
+
+.training-found-title .bi {
+  color: var(--color-amber);
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+}
+
+.training-found-body {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.training-found-body img {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+}
+
+/* The "Now automatic" heading, with the tokens those facts earned on the
+   right. One token per fact, so the two belong on the same line. */
+.training-earned-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.training-earned-tokens {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-amber);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-amber-ink);
 }

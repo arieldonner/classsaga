@@ -68,16 +68,31 @@ const MasteryGrid = ({ grid, masteryNames = [], criteria = [], compact = false }
                 <div className="progress-bar" style={{ width: `${pct}%` }} />
             </div>
 
+            {/* Only worth labelling when the axes mean different things. For
+                multiplication and addition they are interchangeable. */}
+            {!grid.commutative && (grid.rowLabel || grid.colLabel) && (
+                <div className="mastery-axis-note small">
+                    Rows: <strong>{grid.rowLabel}</strong> · Columns:{" "}
+                    <strong>{grid.colLabel}</strong>
+                </div>
+            )}
+
             <div className="table-responsive">
                 <table className={`mastery-grid ${compact ? "mastery-grid-compact" : ""}`}>
                     <caption className="visually-hidden">
-                        Multiplication facts by mastery level. Only each pair is shown once, since
-                        a times b and b times a are the same fact.
+                        {grid.name ?? "Math"} facts by mastery level.
+                        {grid.commutative
+                            ? " Each pair appears twice, since the two orders are the same fact."
+                            : ` Rows are ${grid.rowLabel || "the first number"}, columns are ${
+                                  grid.colLabel || "the answer"
+                              }.`}
                     </caption>
                     <thead>
                         <tr>
                             <th scope="col">
-                                <span className="visually-hidden">Factor</span>
+                                <span className="visually-hidden">
+                                    {grid.rowLabel || "Number"}
+                                </span>
                             </th>
                             {values.map((v) => (
                                 <th key={v} scope="col">
@@ -91,10 +106,15 @@ const MasteryGrid = ({ grid, masteryNames = [], criteria = [], compact = false }
                             <tr key={row}>
                                 <th scope="row">{row}</th>
                                 {values.map((col) => {
-                                    // Commutative facts are stored once, so the
-                                    // lower triangle mirrors the upper one.
-                                    const a = Math.min(row, col);
-                                    const b = Math.max(row, col);
+                                    // A commutative operation stores one record
+                                    // per unordered pair, so the lower triangle
+                                    // mirrors the upper one. Division and
+                                    // subtraction store every ordered pair --
+                                    // 56 / 8 and 56 / 7 are different facts --
+                                    // so those are read straight. Mirroring
+                                    // them would show another cell's progress.
+                                    const a = grid.commutative ? Math.min(row, col) : row;
+                                    const b = grid.commutative ? Math.max(row, col) : col;
                                     const cell = byFact.get(`${a}:${b}`);
                                     const level = cell?.level ?? 0;
 
@@ -102,12 +122,13 @@ const MasteryGrid = ({ grid, masteryNames = [], criteria = [], compact = false }
                                         <td
                                             key={col}
                                             className={`mastery-cell ${LEVEL_CLASS[level]}`}
-                                            title={`${row} x ${col} = ${cell?.answer ?? row * col} — ${
-                                                masteryNames[level] ?? ""
-                                            }`}
+                                            title={`${cell?.question ?? `${row} ${grid.symbol ?? "x"} ${col}`} = ${
+                                                cell?.answer ?? ""
+                                            } — ${masteryNames[level] ?? ""}`}
                                         >
                                             <span className="visually-hidden">
-                                                {row} times {col} is {masteryNames[level] ?? level}
+                                                {cell?.question ?? `${row} ${grid.symbol ?? "x"} ${col}`} is{" "}
+                                                {masteryNames[level] ?? level}
                                             </span>
                                         </td>
                                     );

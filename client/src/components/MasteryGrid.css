@@ -129,3 +129,10 @@
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* What the axes mean. Shown only for division and subtraction, where the two
+   are not interchangeable. */
+.mastery-axis-note {
+  color: var(--color-muted);
+  margin-bottom: 0.5rem;
+}
