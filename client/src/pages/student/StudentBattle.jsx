@@ -35,6 +35,30 @@ export default function StudentBattle() {
         setMonsterHurt(false);
     };
 
+    // Just the fields that decide whether another fight is available.
+    // Deliberately does NOT touch `monster`: after a win the defeated monster
+    // and its chest stay on screen until the student presses again, so
+    // swapping in the next one here would clear the reward before they had
+    // seen what they got.
+    const refreshAvailability = async () => {
+        try {
+            const { data } = await api.get("/api/battle/status");
+
+            setBattleStatus((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          dailyBattleUsed: data.dailyBattleUsed,
+                          tokensHeld: data.tokensHeld,
+                          canBattle: data.canBattle,
+                      }
+                    : prev
+            );
+        } catch {
+            // The button stays as the optimistic update left it.
+        }
+    };
+
     const fetchStatus = async () => {
         try {
             const [statusRes, petRes, equipRes] = await Promise.all([
@@ -84,6 +108,37 @@ export default function StudentBattle() {
     const handleAttack = async () => {
         setBattling(true);
         setError("");
+
+        // Pressing the button is what moves on from the last fight, so the
+        // next monster is loaded HERE rather than when the previous battle
+        // ended -- that is what lets the defeated one and its chest stay on
+        // screen in the meantime.
+        //
+        // The fetch comes BEFORE the victory view is cleared, and everything
+        // is then applied together. Clearing first rendered the PREVIOUS
+        // monster alive for a frame -- battleResult was gone but the new
+        // status had not arrived yet -- which is the flash. React batches the
+        // setters below into one render because nothing awaits between them.
+        let fresh;
+
+        try {
+            const [statusRes, petRes, equipRes] = await Promise.all([
+                api.get("/api/battle/status"),
+                api.get("/api/pets/my-pet"),
+                api.get("/api/inventory/equipment"),
+            ]);
+
+            fresh = statusRes.data;
+
+            setBattleStatus(fresh);
+            setPet(petRes.data);
+            setEquipment(equipRes.data || {});
+        } catch {
+            setError("Failed to load battle.");
+            setBattling(false);
+            return;
+        }
+
         setBattleResult(null);
         setDisplayedLog([]);
         setAnimatingRound(null);
@@ -92,7 +147,8 @@ export default function StudentBattle() {
         // The server spends the token as the request arrives, so the count
         // drops here rather than after the rounds have finished animating --
         // several seconds later, long after the student saw it spent.
-        const spendingToken = battleStatus?.dailyBattleUsed && (battleStatus?.tokensHeld ?? 0) > 0;
+        // Read from the status just fetched, not the closure's stale copy.
+        const spendingToken = fresh?.dailyBattleUsed && (fresh?.tokensHeld ?? 0) > 0;
 
         if (spendingToken) {
             setBattleStatus((prev) => {
@@ -142,6 +198,12 @@ export default function StudentBattle() {
                     setPetAttacking(false);
                     setMonsterAttacking(false);
 
+                    // Unlocked here, not at the end of the chest animation.
+                    // Hanging it off that chain meant anything that cut the
+                    // chain short left the button disabled until a reload.
+                    setBattling(false);
+                    refreshAvailability();
+
                     if (data.petWon && data.reward) {
                         revealTimers.current.push(
                             setTimeout(() => setRevealPhase("drop"),  950),
@@ -150,11 +212,7 @@ export default function StudentBattle() {
                                 setRevealPhase("open");
                                 setDisplayedLog(prev => [...prev, `Item dropped: ${data.reward.itemName}!`]);
                             }, 2450),
-                            setTimeout(() => { fetchStatus(); setBattling(false); }, 3600),
                         );
-                    } else {
-                        fetchStatus();
-                        setBattling(false);
                     }
                     return;
                 }
@@ -329,7 +387,10 @@ export default function StudentBattle() {
                                             style={{ width: `${hpPercent(animatingRound ? animatingRound.monsterHP : battleResult ? battleResult.finalMonsterHP : battleStatus.monster.currentHP, battleStatus.monster.maxHP)}%` }}
                                         />
                                     </div>
-                                    <div style={{ textAlign: "center", position: "relative" }}>
+                                    <div
+                                        className="battle-stage"
+                                        style={{ textAlign: "center", position: "relative" }}
+                                    >
                                         <div className={`${monsterAttacking ? "monster-attack" : ""} ${battleResult?.petWon ? "monster-defeated" : ""}`}>
                                             <div className={monsterHurt ? "monster-hurt" : ""}>
                                                 <div style={{
@@ -373,7 +434,7 @@ export default function StudentBattle() {
                             <hr />
 
                             {/* Controls */}
-                            <div className="d-flex justify-content-between align-items-center">
+                            <div className="battle-controls d-flex justify-content-between align-items-center">
                                 {/* One flex row so the label, the token art and
                                     the count share a centre line -- the art is
                                     1.4em tall and was sitting on the text
@@ -477,7 +538,7 @@ export default function StudentBattle() {
                     <div className="col-md-4">
                         <div className="card shadow-sm p-4 h-100 d-flex flex-column" style={{ overflow: "hidden" }}>
     <h5 className="mb-2">Battle Log</h5>
-    {!battleResult && !animatingRound ? (
+    {displayedLog.length === 0 ? (
         <p className="text-muted mb-0">
             {battleStatus.canBattle === false
                 ? "You have already battled today, and you have no battle tokens left."
