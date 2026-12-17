@@ -938,3 +938,163 @@ a.text-decoration-none.card:hover {
   background: var(--wash-amber) !important;
   border-color: var(--color-amber) !important;
 }
+
+/* Achievement lanes.
+ *
+ * Fourteen families in one flat list gave a student nothing to aim at: every
+ * row looked the same and the only goal on offer was a distant 42. Each themed
+ * lane is now its own card that folds away, so the page is five things to take
+ * in rather than fourteen, and a student can put away the lanes they are not
+ * chasing.
+ *
+ * Lanes start OPEN and remember being folded (see COLLAPSE_KEY in
+ * Achievements.jsx). That way a student who never touches a header sees
+ * everything, and folding is a tidying-up tool rather than a thing you have to
+ * discover before the page tells you anything.
+ *
+ * Each lane is colored from the three custom properties the page sets inline
+ * (--lane-color, --lane-ink, --lane-wash), which come from THEMES in
+ * server/config/achievements.js. The FILL/TEXT split matters here: amber and
+ * teal are both lane colors and both fail contrast as text on parchment, so
+ * the color only ever fills a shape, and text uses --lane-ink. */
+.achievement-lane {
+  margin-bottom: 1rem;
+  /* Matches .card exactly -- parchment, 2px border, 10px radius. A lane that
+     sat on --color-panel read as a different kind of object from the summary
+     card directly above it. */
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 10px;
+  /* Clips the head's wash into the rounded corners. */
+  overflow: hidden;
+}
+
+.achievement-lane-heading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.achievement-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  background: var(--lane-wash);
+  border: 0;
+  border-bottom: 2px solid var(--lane-color);
+  color: inherit;
+  text-align: left;
+}
+
+/* Folded: nothing below it, so the rule has nothing to divide. */
+.achievement-lane-head[aria-expanded="false"] {
+  border-bottom-width: 0;
+}
+
+/* The teacher's embedded view disables the control rather than hiding it, so
+   the head still reads identically. Bootstrap would otherwise grey it out and
+   make a perfectly readable header look broken. */
+.achievement-lane-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.achievement-lane-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--lane-color);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.achievement-lane-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.achievement-lane-name {
+  font-weight: 700;
+  color: var(--lane-ink);
+}
+
+/* Carries the lane's one-line description while open, and what to chase while
+   folded -- a folded lane reporting only "6/18" is a menu item. */
+.achievement-lane-blurb {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+/* Lane progress, shown in the head whether open or folded. Deliberately small:
+   the per-family bars inside are the detail, this is only the shape of it. */
+.achievement-lane-meter {
+  flex: 1 1 4rem;
+  max-width: 8rem;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.achievement-lane-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--lane-color);
+}
+
+.achievement-lane-count {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-parchment);
+  color: var(--lane-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A finished lane earns the solid fill. This is where a lane title would hang
+   off once titles exist. */
+.achievement-lane-count[data-complete="true"] {
+  background: var(--lane-color);
+  color: #fff;
+}
+
+.achievement-lane-chevron {
+  flex: 0 0 auto;
+  color: var(--lane-ink);
+  transition: rotate 0.18s ease;
+}
+
+.achievement-lane-head[aria-expanded="false"] .achievement-lane-chevron {
+  rotate: -90deg;
+}
+
+/* Families inside a lane. The lane is the card, so these are plain rows
+   divided by hairlines -- a card inside a card reads as clutter. */
+.achievement-family {
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.achievement-lane-body .col-12:first-child .achievement-family {
+  border-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-lane-chevron {
+    transition: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .achievement-lane-meter {
+    display: none;
+  }
+}

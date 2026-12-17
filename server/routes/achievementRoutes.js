@@ -4,6 +4,20 @@ const router = express.Router();
 const Classroom = require("../models/Classroom");
 const { protect } = require("../middleware/authMiddleware");
 const { evaluate, gatherMetrics, buildBoard } = require("../services/achievementEngine");
+const { THEMES } = require("../config/achievements");
+
+// Lane metadata travels with the board so the page has one source of truth for
+// the grouping. The colors are CSS variable names, resolved by the client --
+// the same arrangement TIER_COLORS already uses for the badge frames.
+const themeList = THEMES.map(({ key, name, icon, blurb, color, ink, wash }) => ({
+    key,
+    name,
+    icon,
+    blurb,
+    color,
+    ink,
+    wash,
+}));
 
 // The student's own board. Evaluating here is what makes achievements work at
 // all for a student who predates the feature, and it is idempotent, so calling
@@ -19,6 +33,7 @@ router.get("/", protect, async (req, res) => {
 
         res.json({
             board,
+            themes: themeList,
             achievementsUnlocked: unlocked,
             achievementsFirstRun: firstEvaluation,
         });
@@ -55,7 +70,7 @@ router.get("/student/:studentId", protect, async (req, res) => {
 
         // No achievementsUnlocked key: nothing was evaluated, and the teacher
         // should never be shown the student's unlock toasts.
-        res.json({ board });
+        res.json({ board, themes: themeList });
     } catch (err) {
         res.status(500).json({ message: "Failed to load achievements." });
     }

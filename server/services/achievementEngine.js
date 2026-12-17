@@ -264,6 +264,9 @@ const buildBoard = async (studentId, metrics) => {
             key: def.key,
             name: def.name,
             icon: def.icon,
+            // Which lane this family is shown in. Display only -- see THEMES
+            // in config/achievements.js.
+            theme: def.theme,
             value,
             tiers: def.tiers.map((tier, i) => {
                 const earn = byId.get(`${def.key}:${i + 1}`);
