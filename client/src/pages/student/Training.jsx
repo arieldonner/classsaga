@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import api from "../../api/api";
 import CollapsibleSection from "../../components/CollapsibleSection";
@@ -34,6 +34,12 @@ const readStoredOperation = () => {
     }
 };
 
+// ?operation=add, so the achievements page can send a student straight into the
+// drill for the facts they were looking at rather than whatever they practiced
+// last. An unknown value needs no guarding: `operation` below falls back to the
+// default and then to the first operation.
+const readRequestedOperation = (params) => params.get("operation");
+
 const Training = () => {
     const [options, setOptions] = useState(null);
     const [phase, setPhase] = useState("setup"); // setup | drill | summary | grid
@@ -41,7 +47,14 @@ const Training = () => {
     const [busy, setBusy] = useState(false);
 
     // Setup choices
-    const [operationKey, setOperationKey] = useState(readStoredOperation);
+    const [searchParams] = useSearchParams();
+
+    // The link wins over the remembered choice, but only on arrival: this is a
+    // lazy initializer, so switching operations later is never overridden by a
+    // param still sitting in the URL.
+    const [operationKey, setOperationKey] = useState(
+        () => readRequestedOperation(searchParams) || readStoredOperation()
+    );
     const [mode, setMode] = useState("input");
     const [focus, setFocus] = useState([]); // empty = whole table
 

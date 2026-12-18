@@ -519,19 +519,23 @@ router.get("/student/:studentId/grid", protect, async (req, res) => {
             return res.status(404).json({ message: "Student not found." });
         }
 
-        const grid = await buildGrid(
-            req.params.studentId,
-            req.query.operation ?? DEFAULT_OPERATION
-        );
+        const operationKey = req.query.operation ?? DEFAULT_OPERATION;
+        const opDef = OPERATIONS[operationKey];
+
+        if (!opDef) {
+            return res.status(400).json({ message: "Unknown operation." });
+        }
+
+        const grid = await buildGrid(req.params.studentId, operationKey);
 
         if (!grid) {
             return res.status(400).json({ message: "Unknown operation." });
         }
 
-        const weakest = await MathFactMastery.find(
+        const weakestRecords = await MathFactMastery.find(
             {
                 student: req.params.studentId,
-                operation: req.query.operation ?? DEFAULT_OPERATION,
+                operation: operationKey,
                 level: { $lt: MASTERY.AUTOMATIC },
                 attempts: { $gt: 0 },
             },
@@ -541,8 +545,26 @@ router.get("/student/:studentId/grid", protect, async (req, res) => {
             .limit(12)
             .lean();
 
+        // Rendered here, the same way grid cells are. The page used to print
+        // `a x b` for every operation, so a division fact showed as its stored
+        // pair "8 x 7" rather than the question actually asked, "56 / 8".
+        // Display has never matched the stored pair; keeping the mapping on the
+        // server is what stops the two drifting apart again.
+        const weakest = weakestRecords.map((f) => {
+            const [left, right] = opDef.display(f.a, f.b);
+            return { ...f, question: `${left} ${opDef.symbol} ${right}` };
+        });
+
         res.json({
             ...grid,
+            // So the teacher's picker can be built from the registry rather
+            // than a hardcoded list. /options carries this for students, but
+            // that route is student-only.
+            operations: Object.values(OPERATIONS).map((op) => ({
+                key: op.key,
+                name: op.name,
+                symbol: op.symbol,
+            })),
             masteryNames: MASTERY_NAMES,
             // The student's own target, not the teacher's: the criteria are
             // per-student, so a teacher must see the bar the student is

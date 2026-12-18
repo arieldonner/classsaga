@@ -108,12 +108,23 @@ export default function TeacherStudentDetail() {
         fetchStudent();
     }, [id, studentId]);
 
+    // Which operation the grid is showing. Null means "whatever the server
+    // defaults to", which is what the first request asks for -- the response
+    // then reports the operation it actually used.
+    //
+    // Declared ABOVE the effect that reads it: a dependency array is evaluated
+    // during render, so an effect placed above this line would throw on the
+    // first pass.
+    const [gridOperation, setGridOperation] = useState(null);
+
     // The mastery grid. Its own request so a student with no practice yet
     // (a 404 or an empty grid) cannot block the rest of the page.
     useEffect(() => {
         let active = true;
 
-        api.get(`/api/training/student/${studentId}/grid`)
+        api.get(`/api/training/student/${studentId}/grid`, {
+            params: gridOperation ? { operation: gridOperation } : undefined,
+        })
             .then((res) => {
                 if (active) setTrainingGrid(res.data);
             })
@@ -124,7 +135,7 @@ export default function TeacherStudentDetail() {
         return () => {
             active = false;
         };
-    }, [studentId]);
+    }, [studentId, gridOperation]);
 
     const loadHistory = async (skip = 0) => {
         setLoadingHistory(true);
@@ -584,13 +595,36 @@ export default function TeacherStudentDetail() {
                 title="Math Facts"
                 summary={
                     trainingGrid
-                        ? `${trainingGrid.automatic} of ${trainingGrid.total} automatic`
+                        ? `${trainingGrid.name}: ${trainingGrid.automatic} of ${trainingGrid.total} automatic`
                         : null
                 }
                 storageKey="teacher.studentDetail.training"
             >
                 {trainingGrid ? (
                     <>
+                        {trainingGrid.operations?.length > 1 && (
+                            <div
+                                className="btn-group btn-group-sm mb-3 flex-wrap"
+                                role="group"
+                                aria-label="Operation"
+                            >
+                                {trainingGrid.operations.map((op) => (
+                                    <button
+                                        key={op.key}
+                                        type="button"
+                                        className={`btn ${
+                                            trainingGrid.operation === op.key
+                                                ? "btn-primary"
+                                                : "btn-outline-secondary"
+                                        }`}
+                                        onClick={() => setGridOperation(op.key)}
+                                    >
+                                        {op.name}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
                         <MasteryGrid
                             grid={trainingGrid}
                             masteryNames={trainingGrid.masteryNames}
@@ -605,7 +639,7 @@ export default function TeacherStudentDetail() {
                                 <div className="d-flex flex-wrap gap-2">
                                     {trainingGrid.weakest.map((f) => (
                                         <span key={`${f.a}:${f.b}`} className="mastery-needswork">
-                                            {f.a} x {f.b}
+                                            {f.question}
                                         </span>
                                     ))}
                                 </div>

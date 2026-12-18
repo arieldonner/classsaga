@@ -599,19 +599,10 @@ a.text-decoration-none.card:hover {
   opacity: .38;
 }
 
-/* The reward a tier pays out, under its badge. */
-.achievement-tier-reward {
-  margin-top: .25rem;
-  font-size: .7rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--color-text);
-  opacity: .75;
-}
-
-.achievement-tier-reward[data-earned="false"] {
-  opacity: .45;
+/* A tier with a reward waiting. The claim column says what pressing it pays;
+   this is the only thing that can say WHICH tier it is for. */
+.achievement-tier[data-claimable="true"] {
+  animation: rewardWaiting 1.8s ease-in-out infinite;
 }
 
 .achievement-progress {
@@ -1096,5 +1087,198 @@ a.text-decoration-none.card:hover {
 @media (max-width: 575.98px) {
   .achievement-lane-meter {
     display: none;
+  }
+}
+
+/* Claiming rewards.
+ *
+ * Achievements unlock wherever the student happens to be -- attachAchievements
+ * evaluates on every mutation -- so the payout used to land silently in a
+ * balance nobody was looking at. Rewards now wait to be collected here, which
+ * means the press has to be findable: a child who does not notice it is worse
+ * off than when rewards paid themselves. Hence a banner at the very top of the
+ * page, not just a button inside a row. */
+.achievement-claim-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1.1rem;
+  border: 2px solid var(--color-amber);
+  border-radius: 10px;
+  background: var(--wash-amber);
+}
+
+.achievement-claim-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-amber);
+  color: #fff;
+  font-size: 1.2rem;
+}
+
+.achievement-claim-banner-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.achievement-claim-banner-body strong {
+  color: var(--color-amber-ink);
+  font-size: 1.05rem;
+}
+
+.achievement-claim-banner-body span {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.achievement-claim-banner .achievement-claim {
+  margin-left: auto;
+}
+
+/* Themed through --bs-btn-* rather than by setting background and color.
+ * Overriding the properties leaves Bootstrap's hover, focus, active and
+ * disabled states on their own defaults, which is what had buttons flashing
+ * blue across the app. All six states or none.
+ *
+ * Deep gold with white text, not bright gold with black. --color-amber behind
+ * dark text is legible but reads as a warning label rather than a reward;
+ * --color-amber-ink carries white at 5.9:1 and still looks like treasure. */
+.btn.achievement-claim {
+  --bs-btn-bg: var(--color-amber-ink);
+  --bs-btn-border-color: var(--color-amber-ink);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #5e430e;
+  --bs-btn-hover-border-color: #5e430e;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #5e430e;
+  --bs-btn-active-border-color: #5e430e;
+  --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: var(--color-amber-ink);
+  --bs-btn-disabled-border-color: var(--color-amber-ink);
+  --bs-btn-disabled-color: #fff;
+  border-width: 2px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The claim column, held open on every family row whether or not anything is
+   waiting. Reserving the width is what keeps each row's "150 / 250" at the same
+   place down the page -- a column that only appeared on claimable rows pushed
+   the one beside it and the counts stopped lining up. */
+.achievement-claim-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  flex: 0 0 7.5rem;
+}
+
+/* What pressing it pays, under the button rather than on it so the button can
+   stay "Claim" when the reward is an item or a title. */
+.achievement-claim-amount {
+  color: var(--color-amber-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* The same slot when nothing is waiting: what the NEXT tier pays, stated
+   quietly so it reads as a thing to come rather than a thing to collect. */
+.achievement-claim-amount[data-upcoming="true"] {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+/* Too narrow to hold a column beside the badges; it takes its own line, and
+   does so on every row alike. */
+@media (max-width: 575.98px) {
+  .achievement-claim-slot {
+    flex-basis: 100%;
+  }
+}
+
+/* Shown after the banner has gone, so collecting ends on something rather than
+   on the page falling silent. */
+.achievement-claimed-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1.1rem;
+  border: 2px solid var(--color-green);
+  border-radius: 10px;
+  background: var(--wash-green);
+  color: var(--color-green-ink);
+  font-weight: 700;
+}
+
+@keyframes rewardWaiting {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.72; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-tier[data-claimable="true"] {
+    animation: none;
+  }
+}
+
+/* The claim column on a family with nothing left to pay. */
+.achievement-claim-done {
+  color: var(--color-amber);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+/* "Almost there" cards that lead somewhere.
+ *
+ * The three nearest families are the ones worth launching into, which is why
+ * the Go affordance lives here rather than in every row of the list below: the
+ * navbar already reaches Training, Pet, Shop and Battle in one tap, so a button
+ * per row would mostly be a second route to a place the student can already
+ * get to. The exception, and the reason this earns its keep, is the fact
+ * families -- those links carry ?operation= and land on the right drill.
+ *
+ * A card with nowhere to go stays a plain div. Growing Up, Regular and
+ * Classroom Star have no page to send anyone to, and being close to one of
+ * them is still worth saying. */
+a.achievement-near-card {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+a.achievement-near-card:hover,
+a.achievement-near-card:focus-visible {
+  border-color: var(--color-green);
+  background: var(--wash-green);
+}
+
+/* Pushed to the far edge, so the three cards' Go labels line up with each
+   other rather than trailing whatever the family is called. */
+.achievement-near-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--color-green-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.achievement-near-card {
+    transition: none;
   }
 }

@@ -3,12 +3,41 @@ import { Link } from "react-router-dom";
 import api from "../../api/api";
 import AchievementBadge from "../../components/AchievementBadge";
 
-// "+10", plus a gift marker when the tier also carries an exclusive cosmetic.
-const rewardText = (tier) => (tier.points > 0 ? `+${tier.points}` : "");
+// Everything a tier pays, spelled out. The board sends rewards as a list, so
+// nothing here knows which kinds exist -- see describeRewards in
+// server/services/achievementEngine.js.
+const rewardLabels = (tier) => (tier.rewards ?? []).map((r) => r.label).join(" + ");
 
 const tierTitle = (tier) => {
-    const reward = tier.points > 0 ? ` (+${tier.points} points)` : "";
-    return `${tier.tierName}: ${tier.description}${reward}`;
+    const rewards = rewardLabels(tier);
+    return `${tier.tierName}: ${tier.description}${rewards ? ` (${rewards})` : ""}`;
+};
+
+// Where a student goes to work on a family.
+//
+// Keyed by family key, and deliberately incomplete. Growing Up, Regular and
+// Classroom Star are missing because they have nowhere to send anyone: Growing
+// Up is an aggregate of everything, Regular is earned by coming back on another
+// day, and Classroom Star is the teacher's to grant. A family with no entry
+// simply shows no button, which is also what a family added later does until
+// someone adds it here.
+//
+// Routing paths, so this belongs on the client: the server has no business
+// knowing what /student/training is called.
+const DESTINATIONS = {
+    caretaker: "/student/pet",
+    perfectDay: "/student/pet",
+    collector: "/student/shop",
+    petCollector: "/student/shop",
+    monsterHunter: "/student/battle",
+    // The one case a link beats the navbar, which is why this was worth doing
+    // at all: the drill arrives already set to the facts in question.
+    factsAdd: "/student/training?operation=add",
+    factsSub: "/student/training?operation=sub",
+    factsMul: "/student/training?operation=mul",
+    factsDiv: "/student/training?operation=div",
+    questionsAnswered: "/student/training",
+    perfectSets: "/student/training",
 };
 
 const COLLAPSE_KEY = "student.achievements.collapsed";
@@ -45,14 +74,28 @@ const saveCollapsed = (keys) => {
 //
 // Renders flat, not as a card: the LANE is the card now, and a card inside a
 // card reads as clutter.
-function FamilyCard({ family, next }) {
+function FamilyCard({ family, next, onClaim, claiming }) {
+    // A family can have more than one tier waiting: crossing two thresholds in
+    // one action earns both, and both then sit unclaimed.
+    const claimable = family.tiers.filter((t) => t.claimable);
+    const owed = claimable.reduce((n, t) => n + (t.owedPoints ?? 0), 0);
+
     return (
         <div className="col-12">
             <div className={`achievement-family ${next ? "" : "achievement-done"}`}>
                 <div className="d-flex align-items-center gap-3 flex-wrap">
                     <div className="d-flex gap-2">
+                        {/* No reward chip under each badge any more: it said
+                            the same thing as the claim column, and said it
+                            three times. A tier with something waiting pulses
+                            instead, which is the one thing the column cannot
+                            say -- WHICH tier the Claim is for. */}
                         {family.tiers.map((tier) => (
-                            <div key={tier.tier} className="d-flex flex-column align-items-center">
+                            <div
+                                key={tier.tier}
+                                className="achievement-tier"
+                                data-claimable={tier.claimable ? "true" : "false"}
+                            >
                                 <AchievementBadge
                                     icon={family.icon}
                                     color={tier.tierColor}
@@ -60,15 +103,6 @@ function FamilyCard({ family, next }) {
                                     size={46}
                                     title={tierTitle(tier)}
                                 />
-                                <div
-                                    className="achievement-tier-reward"
-                                    data-earned={tier.earned ? "true" : "false"}
-                                >
-                                    {rewardText(tier)}
-                                    {tier.cosmetic && (
-                                        <i className="bi bi-gift-fill ms-1" aria-hidden="true" />
-                                    )}
-                                </div>
                             </div>
                         ))}
                     </div>
@@ -84,9 +118,7 @@ function FamilyCard({ family, next }) {
                         </div>
 
                         <p className="small text-muted mb-2">
-                            {next
-                                ? `${next.description} · +${next.points} points`
-                                : "Every tier unlocked!"}
+                            {next ? next.description : "Every tier unlocked!"}
                         </p>
 
                         <div className="progress achievement-progress">
@@ -102,6 +134,75 @@ function FamilyCard({ family, next }) {
                             />
                         </div>
                     </div>
+
+                    {/* Reserved in EVERY row and filled only when something is
+                        waiting. That is the whole point of it: as a column that
+                        appeared only on claimable rows it squeezed the middle
+                        one, so the right-aligned "150 / 250" sat in a different
+                        place than on rows without a button and the counts
+                        stopped lining up down the page.
+                        What is being claimed sits under the button rather than
+                        on it, because the button has to read the same for an
+                        item or a title later. */}
+                    {onClaim && (
+                        <div className="achievement-claim-slot">
+                            {claimable.length > 0 ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="btn achievement-claim"
+                                        disabled={claiming}
+                                        onClick={() =>
+                                            onClaim(
+                                                claimable.map((t) => ({
+                                                    key: family.key,
+                                                    tier: t.tier,
+                                                }))
+                                            )
+                                        }
+                                    >
+                                        <i
+                                            className="bi bi-gift-fill me-1"
+                                            aria-hidden="true"
+                                        />
+                                        Claim
+                                    </button>
+
+                                    <span className="achievement-claim-amount">
+                                        {owed > 0 ? `+${owed} points` : "Reward"}
+                                    </span>
+                                </>
+                            ) : next ? (
+                                /* Nothing waiting, so the column shows what the
+                                   next tier pays. An empty slot looked broken,
+                                   and a disabled Claim button on every row
+                                   would be a page of controls that refuse to do
+                                   anything. */
+                                <span
+                                    className="achievement-claim-amount"
+                                    data-upcoming="true"
+                                >
+                                    {rewardLabels(next)}
+                                </span>
+                            ) : (
+                                /* Nothing left to pay, so neither of the above
+                                   applies and the column would otherwise be the
+                                   empty one again. */
+                                <span
+                                    className="achievement-claim-done"
+                                    title="Every reward claimed"
+                                >
+                                    <i
+                                        className="bi bi-check-circle-fill"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="visually-hidden">
+                                        Every reward claimed
+                                    </span>
+                                </span>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
@@ -120,6 +221,8 @@ export default function Achievements({
     const [board, setBoard] = useState([]);
     const [themes, setThemes] = useState([]);
     const [collapsed, setCollapsed] = useState(loadCollapsed);
+    const [claiming, setClaiming] = useState(false);
+    const [justClaimed, setJustClaimed] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -132,6 +235,38 @@ export default function Achievements({
         else next.add(key);
         setCollapsed(next);
         saveCollapsed(next);
+    };
+
+    // Collecting rewards. `targets` is a list of {key, tier}; null claims
+    // everything outstanding.
+    //
+    // The server answers with the rebuilt board, so the page re-renders from
+    // what was actually handed over rather than from an optimistic guess. A
+    // claim that pays nothing -- a double-click, or a tier someone else's tab
+    // already took -- comes back as a board with nothing claimable, which is
+    // the correct screen either way.
+    const claim = async (targets) => {
+        if (claiming) return;
+
+        setClaiming(true);
+        setJustClaimed(null);
+
+        try {
+            const res = await api.post(
+                targets ? "/api/achievements/claim" : "/api/achievements/claim-all",
+                targets ? { targets } : {}
+            );
+
+            setBoard(res.data.board ?? []);
+            if (res.data.themes) setThemes(res.data.themes);
+            if (res.data.pointsGranted > 0) {
+                setJustClaimed(res.data.pointsGranted);
+            }
+        } catch (err) {
+            setError(err.response?.data?.message || "Failed to claim rewards.");
+        } finally {
+            setClaiming(false);
+        }
     };
 
     // Held in a ref and called from the load, rather than fired from an effect
@@ -195,11 +330,22 @@ export default function Achievements({
         total: board.length,
     }));
 
-    // Points banked from achievements, which is otherwise invisible here.
+    // Points actually handed over, which is not the same as points earned now
+    // that rewards wait to be claimed: an unclaimed tier has been earned but
+    // paid nothing, and counting it here would have the page claim to have
+    // given a student points they cannot spend.
     const pointsEarned = board.reduce(
-        (sum, f) => sum + f.tiers.filter((t) => t.earned).reduce((n, t) => n + (t.points ?? 0), 0),
+        (sum, f) =>
+            sum +
+            f.tiers
+                .filter((t) => t.earned)
+                .reduce((n, t) => n + ((t.points ?? 0) - (t.owedPoints ?? 0)), 0),
         0
     );
+
+    // Everything sitting unclaimed, for the banner and Claim all.
+    const claimableTiers = board.flatMap((f) => f.tiers.filter((t) => t.claimable));
+    const claimablePoints = claimableTiers.reduce((n, t) => n + (t.owedPoints ?? 0), 0);
 
     // The page used to list families in config order, so a finished one and an
     // untouched one sat side by side with nothing to tell a student where to
@@ -275,6 +421,49 @@ export default function Achievements({
                         </Link>
                     </div>
 
+                    {/* The whole point of claiming is that the student sees it
+                        happen, so the prompt is the first thing on the page --
+                        a button buried in a row would leave a kid who does not
+                        scroll worse off than when rewards paid themselves. */}
+                    {claimableTiers.length > 0 && (
+                        <div className="achievement-claim-banner">
+                            <span
+                                className="achievement-claim-banner-icon"
+                                aria-hidden="true"
+                            >
+                                <i className="bi bi-gift-fill" />
+                            </span>
+
+                            <div className="achievement-claim-banner-body">
+                                <strong>
+                                    {claimableTiers.length} reward
+                                    {claimableTiers.length === 1 ? "" : "s"} ready!
+                                </strong>
+                                {claimablePoints > 0 && (
+                                    <span>{claimablePoints} points waiting for you</span>
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn achievement-claim"
+                                disabled={claiming}
+                                onClick={() => claim(null)}
+                            >
+                                {claiming ? "Claiming..." : "Claim all"}
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Confirmation once the banner is gone, so the press has a
+                        visible result rather than the page simply going quiet. */}
+                    {justClaimed > 0 && claimableTiers.length === 0 && (
+                        <div className="achievement-claimed-notice" role="status">
+                            <i className="bi bi-check-circle-fill" aria-hidden="true" />
+                            +{justClaimed} points claimed!
+                        </div>
+                    )}
+
                     {/* A collection needs to look like one. The count was a
                         line of grey text above a wall of identical rows; this
                         makes the total the headline and says which tiers it is
@@ -332,23 +521,66 @@ export default function Achievements({
                         <div className="mb-4">
                             <h5 className="mb-2">Almost there</h5>
                             <div className="achievement-near">
-                                {almostThere.map(({ family, next }) => (
-                                    <div className="achievement-near-card" key={family.key}>
-                                        <AchievementBadge
-                                            icon={family.icon}
-                                            color={next.tierColor}
-                                            earned={false}
-                                            size={44}
-                                            title={`${family.name} — ${next.tierName}`}
-                                        />
-                                        <div className="achievement-near-body">
-                                            <div className="achievement-near-name">{family.name}</div>
-                                            <div className="achievement-near-gap">
-                                                {Math.max(0, next.threshold - family.value)} to go
+                                {almostThere.map(({ family, next }) => {
+                                    const to = DESTINATIONS[family.key];
+
+                                    const body = (
+                                        <>
+                                            <AchievementBadge
+                                                icon={family.icon}
+                                                color={next.tierColor}
+                                                earned={false}
+                                                size={44}
+                                                title={`${family.name} — ${next.tierName}`}
+                                            />
+                                            <div className="achievement-near-body">
+                                                <div className="achievement-near-name">
+                                                    {family.name}
+                                                </div>
+                                                <div className="achievement-near-gap">
+                                                    {Math.max(
+                                                        0,
+                                                        next.threshold - family.value
+                                                    )}{" "}
+                                                    to go
+                                                </div>
                                             </div>
+                                            {to && (
+                                                <span
+                                                    className="achievement-near-go"
+                                                    aria-hidden="true"
+                                                >
+                                                    Go
+                                                    <i className="bi bi-chevron-right" />
+                                                </span>
+                                            )}
+                                        </>
+                                    );
+
+                                    // The whole card is the link, not just the
+                                    // word: a chevron-sized tap target is a poor
+                                    // one for a child. Families with nowhere to
+                                    // go stay plain rather than being dropped
+                                    // from the strip -- being close to Regular
+                                    // is still worth telling someone about.
+                                    return to ? (
+                                        <Link
+                                            to={to}
+                                            key={family.key}
+                                            className="achievement-near-card"
+                                            data-actionable="true"
+                                        >
+                                            {body}
+                                        </Link>
+                                    ) : (
+                                        <div
+                                            className="achievement-near-card"
+                                            key={family.key}
+                                        >
+                                            {body}
                                         </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
                     )}
@@ -440,7 +672,13 @@ export default function Achievements({
                         <div className="achievement-lane-body" id={bodyId} hidden={!open}>
                             <div className="row g-0">
                                 {lane.entries.map(({ family, next }) => (
-                                    <FamilyCard family={family} next={next} key={family.key} />
+                                    <FamilyCard
+                                        family={family}
+                                        next={next}
+                                        key={family.key}
+                                        onClaim={embedded ? null : claim}
+                                        claiming={claiming}
+                                    />
                                 ))}
                             </div>
                         </div>
@@ -453,7 +691,13 @@ export default function Achievements({
                     <div className="achievement-lane-body">
                         <div className="row g-0">
                             {ungrouped.map(({ family, next }) => (
-                                <FamilyCard family={family} next={next} key={family.key} />
+                                <FamilyCard
+                                        family={family}
+                                        next={next}
+                                        key={family.key}
+                                        onClaim={embedded ? null : claim}
+                                        claiming={claiming}
+                                    />
                             ))}
                         </div>
                     </div>

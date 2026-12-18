@@ -101,9 +101,12 @@ export default function AchievementToasts() {
                         </div>
                     </Link>
                 ) : (
-                    <button
+                    // A link rather than a dismiss button: the reward is not
+                    // paid until the student collects it, so the toast's job
+                    // is to take them somewhere, not to be swatted away.
+                    <Link
                         key={toast.id}
-                        type="button"
+                        to="/student/achievements"
                         className="achievement-toast"
                         onClick={() => dismiss(toast.id)}
                     >
@@ -118,10 +121,12 @@ export default function AchievementToasts() {
                             </div>
                             <div className="achievement-toast-sub">
                                 {toast.tierName}
-                                {toast.points > 0 && ` • +${toast.points} points`}
+                                {toast.points > 0
+                                    ? ` • tap to claim ${toast.points} points`
+                                    : " • tap to claim"}
                             </div>
                         </div>
-                    </button>
+                    </Link>
                 )
             )}
         </div>
