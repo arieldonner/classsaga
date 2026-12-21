@@ -4,6 +4,7 @@ import api from "../../api/api";
 import "./StudentBattle.css";
 import StatIcon from "../../components/StatIcon";
 import { ACCESSORY_SLOTS, resolveAccessory, groundShift } from "../../utils/accessories";
+import { BATTLE_TOKEN_IMAGE } from "../../utils/items";
 
 export default function StudentBattle() {
     const [battleStatus, setBattleStatus] = useState(null);
@@ -32,6 +33,30 @@ export default function StudentBattle() {
         setMonsterAttacking(false);
         setPetHurt(false);
         setMonsterHurt(false);
+    };
+
+    // Just the fields that decide whether another fight is available.
+    // Deliberately does NOT touch `monster`: after a win the defeated monster
+    // and its chest stay on screen until the student presses again, so
+    // swapping in the next one here would clear the reward before they had
+    // seen what they got.
+    const refreshAvailability = async () => {
+        try {
+            const { data } = await api.get("/api/battle/status");
+
+            setBattleStatus((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          dailyBattleUsed: data.dailyBattleUsed,
+                          tokensHeld: data.tokensHeld,
+                          canBattle: data.canBattle,
+                      }
+                    : prev
+            );
+        } catch {
+            // The button stays as the optimistic update left it.
+        }
     };
 
     const fetchStatus = async () => {
@@ -83,10 +108,64 @@ export default function StudentBattle() {
     const handleAttack = async () => {
         setBattling(true);
         setError("");
+
+        // Pressing the button is what moves on from the last fight, so the
+        // next monster is loaded HERE rather than when the previous battle
+        // ended -- that is what lets the defeated one and its chest stay on
+        // screen in the meantime.
+        //
+        // The fetch comes BEFORE the victory view is cleared, and everything
+        // is then applied together. Clearing first rendered the PREVIOUS
+        // monster alive for a frame -- battleResult was gone but the new
+        // status had not arrived yet -- which is the flash. React batches the
+        // setters below into one render because nothing awaits between them.
+        let fresh;
+
+        try {
+            const [statusRes, petRes, equipRes] = await Promise.all([
+                api.get("/api/battle/status"),
+                api.get("/api/pets/my-pet"),
+                api.get("/api/inventory/equipment"),
+            ]);
+
+            fresh = statusRes.data;
+
+            setBattleStatus(fresh);
+            setPet(petRes.data);
+            setEquipment(equipRes.data || {});
+        } catch {
+            setError("Failed to load battle.");
+            setBattling(false);
+            return;
+        }
+
         setBattleResult(null);
         setDisplayedLog([]);
         setAnimatingRound(null);
         clearReveal();
+
+        // The server spends the token as the request arrives, so the count
+        // drops here rather than after the rounds have finished animating --
+        // several seconds later, long after the student saw it spent.
+        // Read from the status just fetched, not the closure's stale copy.
+        const spendingToken = fresh?.dailyBattleUsed && (fresh?.tokensHeld ?? 0) > 0;
+
+        if (spendingToken) {
+            setBattleStatus((prev) => {
+                if (!prev) return prev;
+
+                const tokensHeld = Math.max(0, (prev.tokensHeld ?? 0) - 1);
+
+                // canBattle has to move with the count, or spending the last
+                // token leaves the button enabled and reading "Use a Token"
+                // with nothing to spend.
+                return {
+                    ...prev,
+                    tokensHeld,
+                    canBattle: !prev.dailyBattleUsed || tokensHeld > 0,
+                };
+            });
+        }
 
         try {
             const res = await api.post("/api/battle/attack");
@@ -119,6 +198,12 @@ export default function StudentBattle() {
                     setPetAttacking(false);
                     setMonsterAttacking(false);
 
+                    // Unlocked here, not at the end of the chest animation.
+                    // Hanging it off that chain meant anything that cut the
+                    // chain short left the button disabled until a reload.
+                    setBattling(false);
+                    refreshAvailability();
+
                     if (data.petWon && data.reward) {
                         revealTimers.current.push(
                             setTimeout(() => setRevealPhase("drop"),  950),
@@ -127,11 +212,7 @@ export default function StudentBattle() {
                                 setRevealPhase("open");
                                 setDisplayedLog(prev => [...prev, `Item dropped: ${data.reward.itemName}!`]);
                             }, 2450),
-                            setTimeout(() => { fetchStatus(); setBattling(false); }, 3600),
                         );
-                    } else {
-                        fetchStatus();
-                        setBattling(false);
                     }
                     return;
                 }
@@ -157,6 +238,22 @@ export default function StudentBattle() {
             };
             stepRound();
         } catch (err) {
+            // Nothing was spent if the request failed, so give the optimistic
+            // decrement back.
+            if (spendingToken) {
+                setBattleStatus((prev) => {
+                    if (!prev) return prev;
+
+                    const tokensHeld = (prev.tokensHeld ?? 0) + 1;
+
+                    return {
+                        ...prev,
+                        tokensHeld,
+                        canBattle: !prev.dailyBattleUsed || tokensHeld > 0,
+                    };
+                });
+            }
+
             setError(err.response?.data?.message || "Failed to process battle.");
             setBattling(false);
         }
@@ -224,38 +321,53 @@ export default function StudentBattle() {
                                                         };
                                                     })()}
                                                 >
-                                                    <img
-                                                        src={petHurt && hurtSrc.pet ? hurtSrc.pet : `/assets/pets/${pet.species}.png`}
-                                                        alt={pet.name}
-                                                        className="battle-breathe"
-                                                        style={{ maxHeight: "160px", objectFit: "contain", display: "block" }}
-                                                    />
+                                                    {/* The breathing and swaying live on a WRAPPER
+                                                        around the art and the accessories, not on the
+                                                        <img>. On the img alone the pet breathed while
+                                                        anything equipped sat frozen beside it: a CSS
+                                                        animation moves the element it is applied to and
+                                                        its descendants, and the accessory layer was a
+                                                        sibling, not a descendant.
 
+                                                        It wraps the img tightly, so it is the same box
+                                                        the accessory percentages were already resolving
+                                                        against -- placement is unchanged. */}
                                                     <div
-                                                        style={{
-                                                            position: "absolute",
-                                                            inset: 0,
-                                                            // the wrapper mirrors to correct the hurt sprite's facing;
-                                                            // accessories were already correct, so undo it for them
-                                                            transform:
-                                                                petHurt && hurtSrc.pet && pet.hurtAdjust?.flipX
-                                                                    ? "scaleX(-1)"
-                                                                    : "none",
-                                                        }}
+                                                        className="battle-breathe"
+                                                        style={{ position: "relative", display: "block" }}
                                                     >
-                                                        {ACCESSORY_SLOTS.map((slot) => {
-                                                            const item = equipment[slot]?.shopItem;
-                                                            if (!item?.imageKey) return null;
-                                                            return (
-                                                                <img
-                                                                    key={slot}
-                                                                    src={item.imageKey}
-                                                                    alt={item.name}
-                                                                    className="pet-accessory"
-                                                                    style={resolveAccessory(item, pet.animationOffsets, slot)}
-                                                                />
-                                                            );
-                                                        })}
+                                                        <img
+                                                            src={petHurt && hurtSrc.pet ? hurtSrc.pet : `/assets/pets/${pet.species}.png`}
+                                                            alt={pet.name}
+                                                            style={{ maxHeight: "160px", objectFit: "contain", display: "block" }}
+                                                        />
+
+                                                        <div
+                                                            style={{
+                                                                position: "absolute",
+                                                                inset: 0,
+                                                                // the wrapper mirrors to correct the hurt sprite's facing;
+                                                                // accessories were already correct, so undo it for them
+                                                                transform:
+                                                                    petHurt && hurtSrc.pet && pet.hurtAdjust?.flipX
+                                                                        ? "scaleX(-1)"
+                                                                        : "none",
+                                                            }}
+                                                        >
+                                                            {ACCESSORY_SLOTS.map((slot) => {
+                                                                const item = equipment[slot]?.shopItem;
+                                                                if (!item?.imageKey) return null;
+                                                                return (
+                                                                    <img
+                                                                        key={slot}
+                                                                        src={item.imageKey}
+                                                                        alt={item.name}
+                                                                        className="pet-accessory"
+                                                                        style={resolveAccessory(item, pet.animationOffsets, slot)}
+                                                                    />
+                                                                );
+                                                            })}
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -275,7 +387,10 @@ export default function StudentBattle() {
                                             style={{ width: `${hpPercent(animatingRound ? animatingRound.monsterHP : battleResult ? battleResult.finalMonsterHP : battleStatus.monster.currentHP, battleStatus.monster.maxHP)}%` }}
                                         />
                                     </div>
-                                    <div style={{ textAlign: "center", position: "relative" }}>
+                                    <div
+                                        className="battle-stage"
+                                        style={{ textAlign: "center", position: "relative" }}
+                                    >
                                         <div className={`${monsterAttacking ? "monster-attack" : ""} ${battleResult?.petWon ? "monster-defeated" : ""}`}>
                                             <div className={monsterHurt ? "monster-hurt" : ""}>
                                                 <div style={{
@@ -319,20 +434,78 @@ export default function StudentBattle() {
                             <hr />
 
                             {/* Controls */}
-                            <div className="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <span className="fw-semibold me-2">Daily Battle:</span>
-                                    {battleStatus.dailyBattleUsed
-                                        ? <span className="text-muted">Used — come back tomorrow</span>
-                                        : <span className="text-success">Available (Free)</span>
-                                    }
+                            <div className="battle-controls d-flex justify-content-between align-items-center">
+                                {/* One flex row so the label, the token art and
+                                    the count share a centre line -- the art is
+                                    1.4em tall and was sitting on the text
+                                    baseline, which left it riding high against
+                                    the label and the button.
+
+                                    The wording changes with the state rather
+                                    than always leading with "Daily Battle:".
+                                    Once the free fight is gone, that label is
+                                    answering a question nobody asked; what
+                                    matters then is how many tokens are left. */}
+                                <div className="battle-status-line">
+                                    {!battleStatus.dailyBattleUsed ? (
+                                        /* A badge rather than "label: value".
+                                           The used state already reads as a
+                                           badge with the token art in it, so
+                                           plain text here left the two states
+                                           looking like different kinds of
+                                           thing. */
+                                        <span className="battle-pill pill-ready">
+                                            <i className="bi bi-lightning-charge-fill" aria-hidden="true" />
+                                            Free battle ready
+                                        </span>
+                                    ) : (
+                                        /* No "daily battle used" line: the
+                                           absence of the green badge, plus a
+                                           button reading "Use a Token", says
+                                           it already.
+
+                                           Zero is shown as a count rather than
+                                           as advice -- tokens come from
+                                           Training or the shop, and a student
+                                           who has already automated every fact
+                                           cannot act on being told to practise. */
+                                        <>
+                                            <span
+                                                className={`battle-pill ${
+                                                    battleStatus.tokensHeld > 0
+                                                        ? "pill-tokens"
+                                                        : "pill-spent"
+                                                }`}
+                                            >
+                                                <img
+                                                    className="token-icon"
+                                                    src={BATTLE_TOKEN_IMAGE}
+                                                    alt=""
+                                                />
+                                                {battleStatus.tokensHeld ?? 0} token
+                                                {battleStatus.tokensHeld === 1 ? "" : "s"}
+                                            </span>
+                                        </>
+                                    )}
                                 </div>
                                 <button
                                     className="btn btn-danger"
                                     onClick={handleAttack}
-                                    disabled={battleStatus.dailyBattleUsed || battling}
+                                    disabled={battleStatus.canBattle === false || battling}
                                 >
-                                    {battling ? "Battling..." : battleStatus.dailyBattleUsed ? "Battled Today" : "Attack!"}
+                                    {/* The disabled state is no longer "you
+                                        have battled today" -- the daily battle
+                                        being spent is only half of it. What
+                                        stops them now is having nothing left
+                                        to spend, which is what the label
+                                        should say. */}
+                                    {battling
+                                        ? "Battling..."
+                                        : battleStatus.canBattle === false
+                                            ? "No Tokens"
+                                            : battleStatus.dailyBattleUsed
+                                                ? "Use a Token"
+                                                : "Attack!"}
                                 </button>
                             </div>
                         </div>
@@ -365,11 +538,13 @@ export default function StudentBattle() {
                     <div className="col-md-4">
                         <div className="card shadow-sm p-4 h-100 d-flex flex-column" style={{ overflow: "hidden" }}>
     <h5 className="mb-2">Battle Log</h5>
-    {!battleResult && !animatingRound ? (
+    {displayedLog.length === 0 ? (
         <p className="text-muted mb-0">
-            {battleStatus.dailyBattleUsed
-                ? "You have already battled today. Come back tomorrow!"
-                : "Press Attack to start the battle!"}
+            {battleStatus.canBattle === false
+                ? "You have already battled today, and you have no battle tokens left."
+                : battleStatus.dailyBattleUsed
+                    ? "Your free battle is used — press Use a Token to fight again!"
+                    : "Press Attack to start the battle!"}
         </p>
     ) : (
         <div style={{ flex: 1, position: "relative" }}>

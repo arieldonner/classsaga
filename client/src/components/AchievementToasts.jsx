@@ -88,7 +88,7 @@ export default function AchievementToasts() {
                         <AchievementBadge
                             icon="bi-trophy-fill"
                             color="var(--color-amber)"
-                            size={44}
+                            size={58}
                             outlined
                         />
                         <div className="achievement-toast-body">
@@ -101,16 +101,19 @@ export default function AchievementToasts() {
                         </div>
                     </Link>
                 ) : (
-                    <button
+                    // A link rather than a dismiss button: the reward is not
+                    // paid until the student collects it, so the toast's job
+                    // is to take them somewhere, not to be swatted away.
+                    <Link
                         key={toast.id}
-                        type="button"
+                        to="/student/achievements"
                         className="achievement-toast"
                         onClick={() => dismiss(toast.id)}
                     >
                         <AchievementBadge
                             icon={toast.icon}
                             color={toast.tierColor}
-                            size={44}
+                            size={58}
                         />
                         <div className="achievement-toast-body">
                             <div className="achievement-toast-title">
@@ -118,10 +121,12 @@ export default function AchievementToasts() {
                             </div>
                             <div className="achievement-toast-sub">
                                 {toast.tierName}
-                                {toast.points > 0 && ` • +${toast.points} points`}
+                                {toast.points > 0
+                                    ? ` • tap to claim ${toast.points} points`
+                                    : " • tap to claim"}
                             </div>
                         </div>
-                    </button>
+                    </Link>
                 )
             )}
         </div>

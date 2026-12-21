@@ -64,11 +64,16 @@
   transform-origin: bottom center;
 }
 
+/* The chest is decoration. It is absolutely positioned and translated 33.2%
+   BELOW its container, which drops it over the controls row underneath --
+   where it was swallowing clicks on the attack button. Nothing here is
+   interactive, so nothing here should take a click. */
 .chest-reveal {
   position: absolute;
   bottom: 0; left: 50%;
   translate: -50% 33.2%;
   width: 160px;
+  pointer-events: none;
 }
 
 .chest-img {
@@ -112,4 +117,71 @@
   0%   { translate: -50% 45%;  opacity: 0; scale: .4 .4; }
   55%  { translate: -50% -70%; opacity: 1; scale: 1.18 1.18; }
   100% { translate: -50% -55%; opacity: 1; scale: 1 1; }
+}
+/* The status line. A flex row, so the label, the token art and the count sit
+   on one centre line instead of on the text baseline. */
+.battle-status-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Battle status badges.
+ *
+ * Defined here rather than reusing the training page's pills: those live in
+ * Training.css, and borrowing them would make this page depend on that
+ * stylesheet being in the bundle. */
+.battle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-border);
+  background: var(--color-parchment);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.battle-pill.pill-ready {
+  background: var(--wash-green);
+  border-color: var(--color-green);
+  color: var(--color-green-ink);
+}
+
+.battle-pill.pill-tokens {
+  background: var(--wash-amber);
+  border-color: var(--color-amber);
+  color: var(--color-amber-ink);
+}
+
+/* Nothing left to spend: still a count, just not one worth highlighting. */
+.battle-pill.pill-spent {
+  background: var(--color-panel);
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.battle-pill.pill-spent .token-icon {
+  opacity: 0.45;
+}
+
+/* The battle scene is decoration, and it OVERHANGS what is below it: the
+   monster sprite is translated down by (100 - groundY)% to stand on the
+   ground line, and the chest by a further 33.2%. Both of those land on the
+   controls row underneath.
+   Nothing in the scene is interactive, so nothing in it should take a click. */
+.battle-stage,
+.battle-stage * {
+  pointer-events: none;
+}
+
+/* And the controls sit above the scene regardless. Positioned elements paint
+   over static ones whatever the document order, so without this the sprite
+   and the chest are drawn on top of the attack button -- which is why
+   pressing it did nothing while a chest was showing. */
+.battle-controls {
+  position: relative;
+  z-index: 2;
 }

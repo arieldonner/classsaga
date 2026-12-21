@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../api/api";
 import RewardPopup from "../../components/RewardPopup";
 import "./StudentShop.css";
+import { SHOP_FILTERS } from "../../utils/categories";
 
 export default function StudentShop() {
     const { user, updateUser } = useAuth();
@@ -141,16 +142,31 @@ export default function StudentShop() {
             {error && <div className="alert alert-danger">{error}</div>}
 
 
-            <div className="btn-group btn-group-sm mb-3">
-                {["all", "food", "toy", "care", "accessory", "background", "pet"].map((cat) => (
-                    <button
-                        key={cat}
-                        className={`btn btn-sm ${selectedCategory === cat ? "btn-primary" : "btn-outline-secondary"}`}
-                        onClick={() => setSelectedCategory(cat)}
-                    >
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                    </button>
-                ))}
+            {/* Same filter pills as the inventory on the pet page, from the
+                same category list. The counts say how much is on offer in each
+                category without clicking through them. */}
+            <div className="filter-pills mb-3">
+                {SHOP_FILTERS.map(({ key, label }) => {
+                    const count =
+                        key === "all"
+                            ? items.length
+                            : items.filter((item) => item.category === key).length;
+
+                    return (
+                        <button
+                            key={key}
+                            type="button"
+                            aria-pressed={selectedCategory === key}
+                            className={`filter-pill ${selectedCategory === key ? "is-active" : ""} ${
+                                count === 0 ? "is-empty" : ""
+                            }`}
+                            onClick={() => setSelectedCategory(key)}
+                        >
+                            {label}
+                            <span className="filter-pill-count">{count}</span>
+                        </button>
+                    );
+                })}
             </div>
 
             {!loading && !error && (

@@ -9,6 +9,15 @@ const ShopItem = require("../models/ShopItem");
 const applyLevelUps = require("../utils/applyLevelUps");
 const logActivity = require("../utils/logActivity");
 
+// Chance a winning battle drops a cosmetic rather than a consumable. One rate
+// for every battle: a token fight is a continuation of the daily one, not a
+// different kind of thing, and a second rate would be a rule to remember for
+// no gain.
+const COSMETIC_DROP_CHANCE = 0.1;
+
+// Earned in Training (and sold in the shop); spent here for an extra fight.
+const BATTLE_TOKEN_KEY = "battleToken";
+
 const PET_BATTLE_HP = 50;
 
 const calculatePetDamage = (pet, monster) => {
@@ -51,9 +60,18 @@ router.get("/status", protect, async (req, res) => {
             await battleState.save();
         }
 
+        const tokenItem = await ShopItem.findOne({ key: BATTLE_TOKEN_KEY });
+        const tokensHeld = tokenItem
+            ? (await InventoryItem.findOne({ student: req.user._id, shopItem: tokenItem._id }))?.quantity ?? 0
+            : 0;
+
         res.json({
             monster: { ...monster, currentHP: battleState.currentMonsterHP },
             dailyBattleUsed: battleState.dailyBattleUsed,
+            // So the screen can offer a token fight instead of just saying
+            // the daily battle is spent.
+            tokensHeld,
+            canBattle: !battleState.dailyBattleUsed || tokensHeld > 0,
             petBattleHP: PET_BATTLE_HP,
         });
     } catch (err) {
@@ -82,8 +100,31 @@ router.post("/attack", protect, async (req, res) => {
             battleState.dailyBattleUsed = false;
         }
 
+        // A battle token buys a fight on a day the free one is spent. Earned
+        // in training, one per math fact made automatic -- so extra battles
+        // are normally paid for with practice rather than with points.
+        let usedToken = false;
+
         if (battleState.dailyBattleUsed) {
-            return res.status(400).json({ message: "You have already battled today." });
+            const tokenItem = await ShopItem.findOne({ key: BATTLE_TOKEN_KEY });
+
+            const token = tokenItem
+                ? await InventoryItem.findOneAndUpdate(
+                      { student: req.user._id, shopItem: tokenItem._id, quantity: { $gt: 0 } },
+                      { $inc: { quantity: -1 } },
+                      { new: true }
+                  )
+                : null;
+
+            // The decrement IS the claim: filtering on quantity > 0 inside the
+            // same update means two requests cannot spend the same token.
+            if (!token) {
+                return res.status(400).json({
+                    message: "You have already battled today, and you have no battle tokens left.",
+                });
+            }
+
+            usedToken = true;
         }
 
         const pet = await Pet.findOne({ student: req.user._id, isActive: true });
@@ -159,7 +200,7 @@ router.post("/attack", protect, async (req, res) => {
             await pet.save();
 
             // Item drop - 70% consumable, 30% cosmetic
-            const itemType = Math.random() < 0.7 ? "consumable" : "cosmetic";
+            const itemType = Math.random() > COSMETIC_DROP_CHANCE ? "consumable" : "cosmetic";
 
             let droppableItems;
             if (itemType === "cosmetic") {

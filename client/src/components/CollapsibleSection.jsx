@@ -13,6 +13,7 @@ export default function CollapsibleSection({
     summary,
     storageKey,
     defaultOpen = false,
+    className = "",
     children,
 }) {
     const contentId = useId();
@@ -38,7 +39,7 @@ export default function CollapsibleSection({
     }, [storageKey, open]);
 
     return (
-        <div className="card shadow-sm p-0 mt-4 overflow-hidden">
+        <div className={`card shadow-sm p-0 mt-4 overflow-hidden ${className}`.trim()}>
             <button
                 type="button"
                 className="collapsible-header"

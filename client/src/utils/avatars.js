@@ -1,7 +1,7 @@
 // Framing for pet sprites inside a round avatar.
 //
 // The sprites are full-body with uneven transparent padding, so letterboxing
-// one into a 32px circle leaves a tiny, unrecognisable pet. Instead the image
+// one into a 32px circle leaves a tiny, unrecognizable pet. Instead the image
 // is zoomed and shifted so the pet's head lands in the circle.
 //
 // `focus` is the point on the sprite that should sit at the middle of the
@@ -33,7 +33,7 @@ const AVATAR_SCALE = 1;
 
 const FALLBACK = { focus: { x: 50, y: 50 }, zoom: 1.0 };
 
-// Returns inline styles placing `focus` at the centre of the circle.
+// Returns inline styles placing `focus` at the center of the circle.
 export const avatarImageStyle = (species) => {
     const framing = AVATAR_FRAMING[species] || FALLBACK;
     const { focus } = framing;

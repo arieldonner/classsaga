@@ -5,9 +5,12 @@ const BattleState = require("../models/BattleState");
 const DailyCareLog = require("../models/DailyCareLog");
 const InventoryItem = require("../models/InventoryItem");
 const Pet = require("../models/Pet");
+const MathFactMastery = require("../models/MathFactMastery");
 const PointTransaction = require("../models/PointTransaction");
+const TrainingSession = require("../models/TrainingSession");
 const User = require("../models/User");
 const { ACHIEVEMENTS, TIER_NAMES, TIER_COLORS } = require("../config/achievements");
+const { MASTERY } = require("../config/training");
 const { levelFromTotalXp, petLifetimeXp } = require("../utils/getStudentLevel");
 
 const MAX_LOG_ENTRIES = 50;
@@ -23,7 +26,7 @@ const gatherMetrics = async (studentId) => {
     // raw string here would silently match nothing.
     const sid = new mongoose.Types.ObjectId(String(studentId));
 
-    const [careAgg, pets, battle, itemsOwned, pointAgg] = await Promise.all([
+    const [careAgg, pets, battle, itemsOwned, pointAgg, factsByOp, perfectSets] = await Promise.all([
         // One pass over DailyCareLog feeds three different families.
         DailyCareLog.aggregate([
             { $match: { student: sid } },
@@ -44,6 +47,7 @@ const gatherMetrics = async (studentId) => {
                             ],
                         },
                     },
+                    trainingQuestions: { $sum: { $ifNull: ["$trainingQuestions", 0] } },
                     perfectDays: {
                         $sum: {
                             $cond: [
@@ -65,6 +69,17 @@ const gatherMetrics = async (studentId) => {
             { $match: { student: sid, type: "award" } },
             { $group: { _id: null, total: { $sum: "$amount" } } },
         ]),
+        // Grouped by operation, because the achievements are now per
+        // operation -- a single total let addition facts advance a
+        // multiplication achievement.
+        //
+        // highestLevel, not level: a fact demoted by a later slip must not
+        // contradict an earn record that can never be revoked.
+        MathFactMastery.aggregate([
+            { $match: { student: sid, highestLevel: MASTERY.AUTOMATIC } },
+            { $group: { _id: "$operation", count: { $sum: 1 } } },
+        ]),
+        TrainingSession.countDocuments({ student: sid, perfect: true }),
     ]);
 
     const care = careAgg[0] ?? {};
@@ -72,6 +87,8 @@ const gatherMetrics = async (studentId) => {
     // Student level is derived here from the same pets query rather than
     // calling getStudentLevel(), which would repeat the lookup.
     const totalXp = pets.reduce((sum, pet) => sum + petLifetimeXp(pet), 0);
+
+    const automaticBy = Object.fromEntries(factsByOp.map((row) => [row._id, row.count]));
 
     return {
         careActions: care.careActions ?? 0,
@@ -82,6 +99,12 @@ const gatherMetrics = async (studentId) => {
         monsterIndex: battle?.monsterIndex ?? 0,
         itemsOwned,
         pointsEarned: pointAgg[0]?.total ?? 0,
+        trainingQuestions: care.trainingQuestions ?? 0,
+        factsAdd: automaticBy.add ?? 0,
+        factsSub: automaticBy.sub ?? 0,
+        factsMul: automaticBy.mul ?? 0,
+        factsDiv: automaticBy.div ?? 0,
+        perfectSets,
     };
 };
 
@@ -109,11 +132,6 @@ const evaluate = async (studentId) => {
 
     const unlocked = [];
     const logEntries = [];
-    // Built in the reconcile step rather than from `unlocked`, so a tier whose
-    // payout is raised after the fact still produces a history entry for the
-    // difference instead of silently topping up the balance.
-    const transactions = [];
-    let pointsToGrant = 0;
 
     for (const def of ACHIEVEMENTS) {
         const value = metrics[def.metric] ?? 0;
@@ -140,8 +158,8 @@ const evaluate = async (studentId) => {
                         granted: { points: 0, cosmeticKey: null },
                     });
                 } catch (err) {
-                    // A concurrent evaluation already created it and owns the
-                    // payout.
+                    // A concurrent evaluation already recorded this unlock, so
+                    // this one must not report it a second time.
                     if (err.code === 11000) continue;
                     throw err;
                 }
@@ -163,43 +181,131 @@ const evaluate = async (studentId) => {
                 });
             }
 
-            // Reconcile what has actually been handed over against what the
-            // definition currently promises. This covers a brand new earn and
-            // an old one whose tier gained a reward after the fact.
-            const already = earn?.granted ?? { points: 0, cosmeticKey: null };
+            // NOTHING is paid out here. What a tier owes is the gap between
+            // its definition and the earn record's `granted`, and closing that
+            // gap is claimRewards' job -- see the note on it below.
+        }
+    }
 
-            if ((tier.points ?? 0) > (already.points ?? 0)) {
-                const delta = tier.points - (already.points ?? 0);
-                pointsToGrant += delta;
+    if (logEntries.length) {
+        // Atomic push with a server-side cap. logActivity() mutates in memory
+        // and needs pet.save(), which would clobber a concurrent care action
+        // writing the same log.
+        await Pet.updateOne(
+            { student: studentId, isActive: true },
+            { $push: { activityLog: { $each: logEntries, $slice: -MAX_LOG_ENTRIES } } }
+        );
+    }
+
+    return { metrics, unlocked, firstEvaluation };
+};
+
+// What a tier still owes: the gap between what its definition promises and what
+// the earn record says was actually handed over.
+//
+// This gap is the ENTIRE representation of "earned but not collected". No extra
+// flag exists, and none is wanted: `granted` is already documented as what was
+// handed over rather than what was promised, so a tier whose payout is raised
+// after the fact simply becomes claimable again, and a student who predates
+// claiming has granted.points equal to the definition and owes nothing.
+const owedBy = (tier, earn) => ({
+    points: Math.max(0, (tier.points ?? 0) - (earn?.granted?.points ?? 0)),
+    cosmeticKey:
+        tier.cosmeticKey && !earn?.granted?.cosmeticKey ? tier.cosmeticKey : null,
+});
+
+const hasOwed = (owed) => owed.points > 0 || Boolean(owed.cosmeticKey);
+
+// Hands over everything a student has earned but not yet collected.
+//
+// Unlocking and being paid are deliberately separate. evaluate() writes the
+// earn record the moment a threshold is met, which happens on whatever page the
+// student was on -- attachAchievements runs on every student mutation -- so the
+// payout used to land silently in a balance nobody was looking at. Now it waits
+// here until the student comes and takes it, which is the part they can see.
+//
+// `targets` limits the claim to specific tiers; omit it to take everything.
+//
+// The conditional update IS the lock, the same way the battle token spend is:
+// the filter requires granted.points to still be short of what the definition
+// promises, so two clicks racing each other cannot both pay out. The loser
+// matches no document and walks away with nothing.
+const claimRewards = async (studentId, targets = null) => {
+    const wanted = targets && new Set(targets.map((t) => `${t.key}:${t.tier}`));
+    const earns = await AchievementEarn.find({ student: studentId });
+    const byId = new Map(earns.map((e) => [`${e.key}:${e.tier}`, e]));
+
+    const claimed = [];
+    const transactions = [];
+    let pointsToGrant = 0;
+
+    for (const def of ACHIEVEMENTS) {
+        for (let i = 0; i < def.tiers.length; i++) {
+            const tier = def.tiers[i];
+            const tierNum = i + 1;
+            const id = `${def.key}:${tierNum}`;
+
+            if (wanted && !wanted.has(id)) continue;
+
+            // No earn record means the tier was never reached. Claiming cannot
+            // create one: a request naming an unearned tier gets nothing.
+            const earn = byId.get(id);
+            if (!earn) continue;
+
+            const owed = owedBy(tier, earn);
+            if (!hasOwed(owed)) continue;
+
+            if (owed.points > 0) {
+                const before = await AchievementEarn.findOneAndUpdate(
+                    {
+                        student: studentId,
+                        key: def.key,
+                        tier: tierNum,
+                        "granted.points": { $lt: tier.points },
+                    },
+                    { $set: { "granted.points": tier.points } },
+                    // The PRE-update document, so the delta is what this call
+                    // actually closed rather than what it set out to close.
+                    { new: false }
+                );
+
+                if (!before) continue;
+
+                pointsToGrant += tier.points - (before.granted?.points ?? 0);
 
                 transactions.push({
                     student: studentId,
-                    amount: delta,
+                    amount: tier.points - (before.granted?.points ?? 0),
                     reason: `${def.name} (${TIER_NAMES[i]})`,
                     type: "achievement",
                     classroom: null,
                 });
-
-                await AchievementEarn.updateOne(
-                    { student: studentId, key: def.key, tier: tierNum },
-                    { $set: { "granted.points": tier.points } }
-                );
             }
 
-            if (tier.cosmeticKey && !already.cosmeticKey) {
-                await grantCosmetic(studentId, tier.cosmeticKey);
-                await AchievementEarn.updateOne(
-                    { student: studentId, key: def.key, tier: tierNum },
-                    { $set: { "granted.cosmeticKey": tier.cosmeticKey } }
+            if (owed.cosmeticKey) {
+                const before = await AchievementEarn.findOneAndUpdate(
+                    {
+                        student: studentId,
+                        key: def.key,
+                        tier: tierNum,
+                        "granted.cosmeticKey": null,
+                    },
+                    { $set: { "granted.cosmeticKey": owed.cosmeticKey } },
+                    { new: false }
                 );
-                // Deliberately not toasted: a cosmetic backfilled onto an old
-                // earn lands quietly in inventory, but the log records it.
-                logEntries.push({
-                    text: `New reward added for ${def.name} (${TIER_NAMES[i]})`,
-                    type: "reward",
-                    at: new Date(),
-                });
+
+                if (before) await grantCosmetic(studentId, owed.cosmeticKey);
             }
+
+            claimed.push({
+                key: def.key,
+                name: def.name,
+                icon: def.icon,
+                tier: tierNum,
+                tierName: TIER_NAMES[i],
+                tierColor: TIER_COLORS[i],
+                points: owed.points,
+            });
         }
     }
 
@@ -215,17 +321,40 @@ const evaluate = async (studentId) => {
         await PointTransaction.insertMany(transactions);
     }
 
-    if (logEntries.length) {
-        // Atomic push with a server-side cap. logActivity() mutates in memory
-        // and needs pet.save(), which would clobber a concurrent care action
-        // writing the same log.
-        await Pet.updateOne(
-            { student: studentId, isActive: true },
-            { $push: { activityLog: { $each: logEntries, $slice: -MAX_LOG_ENTRIES } } }
-        );
+    return { claimed, pointsGranted: pointsToGrant };
+};
+
+// What a tier pays, described for display.
+//
+// Returned as a LIST so the page renders whatever a tier happens to carry
+// rather than knowing the kinds itself. Points are the only reward today;
+// when items, shop unlocks or titles are added to the tier definitions, they
+// are appended here and the page needs no change.
+//
+// `short` is what fits under a badge, `label` is the full phrase for the
+// tooltip and the next-up line.
+const describeRewards = (tier) => {
+    const rewards = [];
+
+    if ((tier.points ?? 0) > 0) {
+        rewards.push({
+            kind: "points",
+            icon: "bi-coin",
+            short: String(tier.points),
+            label: `${tier.points} points`,
+        });
     }
 
-    return { metrics, unlocked, firstEvaluation, pointsGranted: pointsToGrant };
+    if (tier.cosmeticKey) {
+        rewards.push({
+            kind: "cosmetic",
+            icon: "bi-gift-fill",
+            short: "Item",
+            label: "Exclusive item",
+        });
+    }
+
+    return rewards;
 };
 
 // Shapes the full board for the achievements page: every family, every tier,
@@ -241,18 +370,25 @@ const buildBoard = async (studentId, metrics) => {
             key: def.key,
             name: def.name,
             icon: def.icon,
+            // Which lane this family is shown in. Display only -- see THEMES
+            // in config/achievements.js.
+            theme: def.theme,
             value,
             tiers: def.tiers.map((tier, i) => {
                 const earn = byId.get(`${def.key}:${i + 1}`);
+                const owed = owedBy(tier, earn);
+
                 return {
                     tier: i + 1,
                     tierName: TIER_NAMES[i],
                     tierColor: TIER_COLORS[i],
                     threshold: tier.threshold,
                     points: tier.points ?? 0,
-                    // Lets the page show a reward marker on a tier that also
-                    // carries an exclusive cosmetic, once the art exists.
-                    cosmetic: Boolean(tier.cosmeticKey),
+                    rewards: describeRewards(tier),
+                    // Earned but not yet collected. An unearned tier is never
+                    // claimable however short `granted` looks.
+                    claimable: Boolean(earn) && hasOwed(owed),
+                    owedPoints: earn ? owed.points : 0,
                     description: def.describe(tier.threshold),
                     earned: Boolean(earn),
                     earnedAt: earn?.earnedAt ?? null,
@@ -263,4 +399,4 @@ const buildBoard = async (studentId, metrics) => {
     });
 };
 
-module.exports = { evaluate, gatherMetrics, buildBoard };
+module.exports = { evaluate, gatherMetrics, buildBoard, claimRewards };

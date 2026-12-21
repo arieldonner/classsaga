@@ -142,13 +142,78 @@ h1, h2, h3, h4, h5 {
 
 
 
+/* Palette.
+ *
+ * The base stays parchment and ink -- that is the look. What was missing was
+ * accents: with only green and amber, every surface had to be beige, and the
+ * pages read as drab no matter how they were laid out.
+ *
+ * Each accent has a JOB rather than being decoration, so a color means the
+ * same thing wherever it appears:
+ *
+ *   green   growth  -- XP, correct answers, anything getting bigger
+ *   amber   reward  -- points, gold, prizes, completion stars
+ *   plum    rare    -- mastery, exclusives, the hard-won thing
+ *   rust    energy  -- streaks, combos, fire, battle heat
+ *   teal    skill   -- accuracy and scores. Works as a FILL (a tinted tile
+ *                      with teal-ink digits); was tried as Training's section
+ *                      hue on card edges and headings and did not sit right
+ *                      against the parchment, so those are green. Check it on
+ *                      the page before using it for text or outlines.
+ *
+ * Every value below is measured, not eyeballed. Contrast ratios are against
+ * --color-parchment (cards) and --color-panel (page background):
+ *
+ *   teal #2f6b7a   5.58 : 4.69     plum #6b4a7a   6.78 : 5.70
+ *   rust #9e4228   6.00 : 5.04     green #5a7a4a  4.53 : 3.81
+ *
+ * CAUTION: --color-amber is 2.57:1 on parchment. It is a FILL, not a text
+ * color -- it fails AA for body text on every surface in this app. Use
+ * --color-amber-ink (5.91:1) whenever the color has to be read as text. The
+ * `-ink` variants exist for exactly this; the plain ones are for fills,
+ * borders and icons.
+ */
 :root {
   --color-parchment: #fdf6ec;
   --color-border: #d6c2a8;
-  --color-green: #5a7a4a;
-  --color-amber: #c8922a;
   --color-text: #3d2b1f;
   --color-panel: #efe2cf;
+
+  /* Fills, borders, icons. */
+  --color-green: #5a7a4a;
+  --color-amber: #c8922a;
+  --color-teal: #2f6b7a;
+  --color-plum: #6b4a7a;
+  --color-rust: #9e4228;
+
+  /* Text-safe darkenings of the same hues (AA on parchment, panel and their
+     own wash below). */
+  --color-green-ink: #456336;
+  --color-amber-ink: #7d5913;
+  --color-teal-ink: #27616f;
+  --color-plum-ink: #5f3f6e;
+  --color-rust-ink: #9e4228;
+
+  /* Mastery ramp. Ordered data, so it is one hue getting darker rather than
+     different colors -- see MasteryGrid.css. Tokens because the grid and the
+     times-table tiles both draw it. */
+  --mastery-learning: #e8d9bd;
+  --mastery-solid: #a8bf96;
+
+  /* Pale washes for panel and tile backgrounds. Body text sits at better than
+     11:1 on all of them. */
+  --wash-green: #eef3e9;
+  --wash-amber: #fdf3dd;
+  --wash-teal: #e7f0f2;
+  --wash-plum: #f1eaf4;
+  --wash-rust: #f9eae5;
+
+  /* Secondary text. Bootstrap's own #6c757d measures 4.37:1 on parchment and
+     3.67:1 on panel -- under AA on both, which is easy to miss because it
+     looks fine. This is a warm gray in the same family, dark enough to pass
+     on both surfaces (5.51:1 and 4.63:1) and slightly browner, which sits
+     better on parchment than Bootstrap's blue-gray did. */
+  --color-muted: #6b6358;
 }
 
 body {
@@ -188,29 +253,42 @@ body {
 }
 
 
+/* Buttons.
+ *
+ * These override Bootstrap's own --bs-btn-* VARIABLES rather than setting
+ * background-color and friends directly, which is how Bootstrap 5.3 expects
+ * to be themed.
+ *
+ * Setting the properties worked for the base and :hover and silently left
+ * everything else blue: focus, :active and :disabled each read their own
+ * variable, all still #0d6efd. That is why a clicked button flashed blue and
+ * kept a blue focus ring -- the green only ever covered two of the six states.
+ * Overriding the variables fixes every state at once, including the focus ring
+ * Bootstrap builds from --bs-btn-focus-shadow-rgb.
+ */
 .btn-primary {
-  background-color: var(--color-green);
-  border-color: #4a6a3a;
-}
-.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
-  background-color: #4a6a3a;
-  border-color: #3a5a2a;
+  --bs-btn-bg: var(--color-green);
+  --bs-btn-border-color: #4a6a3a;
+  --bs-btn-hover-bg: #4a6a3a;
+  --bs-btn-hover-border-color: #3a5a2a;
+  --bs-btn-active-bg: #3a5a2a;
+  --bs-btn-active-border-color: #3a5a2a;
+  --bs-btn-focus-shadow-rgb: 90, 122, 74;
+  --bs-btn-disabled-bg: #a89880;
+  --bs-btn-disabled-border-color: #9a8870;
+  --bs-btn-disabled-color: #fff;
 }
 
 .btn-outline-primary {
-  color: var(--color-green);
-  border-color: var(--color-green);
-}
-.btn-outline-primary:hover {
-  background-color: var(--color-green);
-  border-color: var(--color-green);
-}
-
-.btn-primary:disabled,
-.btn-primary.disabled {
-  background-color: #a89880;
-  border-color: #9a8870;
-  color: white;
+  --bs-btn-color: var(--color-green);
+  --bs-btn-border-color: var(--color-green);
+  --bs-btn-hover-bg: var(--color-green);
+  --bs-btn-hover-border-color: var(--color-green);
+  --bs-btn-active-bg: var(--color-green);
+  --bs-btn-active-border-color: var(--color-green);
+  --bs-btn-focus-shadow-rgb: 90, 122, 74;
+  --bs-btn-disabled-color: var(--color-green);
+  --bs-btn-disabled-border-color: var(--color-border);
 }
 
 
@@ -221,6 +299,63 @@ body {
 .navbar {
   background-color: var(--color-parchment) !important;
   border-bottom: 2px solid var(--color-border);
+}
+
+/* ---- Mobile nav -------------------------------------------------------- */
+
+/* Hand-rolled, not Bootstrap's Collapse: React controls className on these
+   nodes and so does Collapse, and whichever renders last wins. */
+.nav-burger {
+  background: none;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.3rem 0.55rem;
+}
+
+.nav-burger:hover,
+.nav-burger:focus-visible {
+  border-color: var(--color-green);
+}
+
+/* From md up it is an ordinary row of links and the toggle is hidden by
+   Bootstrap's own d-md-none. */
+.nav-links {
+  display: flex;
+  gap: 1.5rem;
+}
+
+@media (max-width: 767.98px) {
+  /* Closed: gone entirely. Never wrapped to a second row -- that pushes the
+     whole page down every time a link is added. */
+  .nav-links {
+    display: none;
+  }
+
+  /* Open: a panel under the bar. The navbar is sticky, which is a positioned
+     ancestor, so top:100% anchors to the bottom of the bar. */
+  .nav-links.is-open {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--color-parchment);
+    border-bottom: 2px solid var(--color-border);
+    box-shadow: 0 0.5rem 1rem rgba(61, 43, 31, 0.15);
+  }
+
+  .nav-links.is-open .nav-link {
+    padding: 0.85rem 1rem;
+    border-top: 1px solid var(--color-border);
+    /* A full-width row is a comfortable tap target; a 1.5rem-gapped inline
+       link is not. */
+    font-size: 1.05rem;
+  }
 }
 
 .table {
@@ -440,7 +575,7 @@ a.text-decoration-none.card:hover {
 
 /* ---------- Achievements ---------- */
 
-/* A ring whose colour carries the tier. Unearned badges are the same art
+/* A ring whose color carries the tier. Unearned badges are the same art
    desaturated rather than a padlock, so the student can see what is coming. */
 .achievement-badge {
   display: inline-flex;
@@ -452,9 +587,9 @@ a.text-decoration-none.card:hover {
   flex: 0 0 auto;
 }
 
-/* Unearned badges differ in FORM, not just colour: a dashed, unfilled ring.
+/* Unearned badges differ in FORM, not just color: a dashed, unfilled ring.
    Desaturating instead would make an unearned bronze badge look exactly like
-   an earned silver one, since silver is already grey. The glyph stays the same
+   an earned silver one, since silver is already gray. The glyph stays the same
    so the student can still see what they are working toward. */
 .achievement-badge[data-earned="false"] {
   border-style: dashed;
@@ -464,19 +599,10 @@ a.text-decoration-none.card:hover {
   opacity: .38;
 }
 
-/* The reward a tier pays out, under its badge. */
-.achievement-tier-reward {
-  margin-top: .25rem;
-  font-size: .7rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--color-text);
-  opacity: .75;
-}
-
-.achievement-tier-reward[data-earned="false"] {
-  opacity: .45;
+/* A tier with a reward waiting. The claim column says what pressing it pays;
+   this is the only thing that can say WHICH tier it is for. */
+.achievement-tier[data-claimable="true"] {
+  animation: rewardWaiting 1.8s ease-in-out infinite;
 }
 
 .achievement-progress {
@@ -507,9 +633,9 @@ a.text-decoration-none.card:hover {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: .75rem;
-  width: min(20rem, calc(100vw - 2rem));
-  padding: .7rem .9rem;
+  gap: 1rem;
+  width: min(25rem, calc(100vw - 2rem));
+  padding: 1rem 1.15rem;
   text-align: left;
   border: 1px solid var(--color-border);
   border-radius: .75rem;
@@ -531,13 +657,14 @@ a.text-decoration-none.card:hover {
 }
 
 .achievement-toast-title {
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .achievement-toast-sub {
-  font-size: .8rem;
-  opacity: .7;
+  font-size: .9rem;
+  opacity: .75;
 }
 
 .achievement-toast-summary .achievement-toast-title {
@@ -567,8 +694,8 @@ a.text-decoration-none.card:hover {
 
 /* Outlines an icon-font glyph. `paint-order: stroke fill` paints the stroke
    BEHIND the fill, so the outline sits outside the shape instead of eating
-   into it -- without it a centred stroke visibly thins the trophy.
-   Width and colour are variables so each use can tune them: a stroke that
+   into it -- without it a centered stroke visibly thins the trophy.
+   Width and color are variables so each use can tune them: a stroke that
    reads well on a 52px tile icon is far too heavy at toast size. */
 .icon-outlined {
   -webkit-text-stroke: var(--icon-outline-width, 3px)
@@ -611,4 +738,547 @@ a.text-decoration-none.card:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .collapsible-chevron { transition: none; }
+}
+
+/* ---- Filter pills ------------------------------------------------------- */
+
+/* Used by the inventory on the pet page and by the shop. Lives here rather
+   than in either page's stylesheet so neither depends on the other being in
+   the bundle.
+
+   Pills rather than a joined btn-group: a group reads as one control divided
+   into cells, so cells of different widths look broken -- and "All" beside
+   "Backgrounds" is never going to be even. Separate pills read as tags, where
+   uneven widths are simply what words do. */
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border: 2px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-parchment);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: border-color 0.12s ease-out, background 0.12s ease-out;
+}
+
+.filter-pill:hover {
+  border-color: var(--color-green);
+}
+
+.filter-pill.is-active {
+  background: var(--color-green);
+  border-color: var(--color-green);
+  color: var(--color-parchment);
+}
+
+/* A category with nothing in it stays clickable -- it just stops competing
+   for attention. Disabling it would leave dead controls in the row. */
+.filter-pill.is-empty:not(.is-active) {
+  opacity: 0.45;
+}
+
+.filter-pill-count {
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.filter-pill.is-active .filter-pill-count {
+  background: rgba(253, 246, 236, 0.9);
+  color: var(--color-green-ink);
+}
+
+.filter-pill:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+/* The battle token's own art, standing in for an icon. Sized in em so it
+   matches the text it sits beside wherever it is used, rather than being
+   pinned to one pixel size. */
+.token-icon {
+  height: 1.4em;
+  width: auto;
+  object-fit: contain;
+  vertical-align: -0.3em;
+}
+
+/* ---- Achievements page -------------------------------------------------- */
+
+.achievement-summary {
+  border-top: 5px solid var(--color-amber) !important;
+}
+
+.achievement-count {
+  font-size: clamp(3rem, 10vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-amber-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.achievement-count-of {
+  font-size: 0.45em;
+  color: var(--color-muted);
+  margin-left: 0.1em;
+}
+
+.achievement-count-label {
+  font-size: 1.1rem;
+  color: var(--color-muted);
+}
+
+.achievement-points {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border: 2px solid var(--color-amber);
+  border-radius: 999px;
+  background: var(--wash-amber);
+  color: var(--color-amber-ink);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* One row per tier. A single total cannot say whether seven unlocks are seven
+   bronzes or a gold; three bars can. */
+.achievement-tally {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.achievement-tally-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.achievement-tally-dot {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  border: 1px solid rgba(61, 43, 31, 0.25);
+  flex: 0 0 auto;
+}
+
+.achievement-tally-name {
+  width: 3.75rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.achievement-tally-count {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  min-width: 2.75rem;
+  text-align: right;
+}
+
+/* The nearest few, as cards rather than another row in the list. */
+.achievement-near {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.achievement-near-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.achievement-near-name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.achievement-near-gap {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-green-ink);
+}
+
+/* A family with every tier earned should look finished rather than identical
+   to one that has not been started. */
+.achievement-done {
+  background: var(--wash-amber) !important;
+  border-color: var(--color-amber) !important;
+}
+
+/* Achievement lanes.
+ *
+ * Fourteen families in one flat list gave a student nothing to aim at: every
+ * row looked the same and the only goal on offer was a distant 42. Each themed
+ * lane is now its own card that folds away, so the page is five things to take
+ * in rather than fourteen, and a student can put away the lanes they are not
+ * chasing.
+ *
+ * Lanes start OPEN and remember being folded (see COLLAPSE_KEY in
+ * Achievements.jsx). That way a student who never touches a header sees
+ * everything, and folding is a tidying-up tool rather than a thing you have to
+ * discover before the page tells you anything.
+ *
+ * Each lane is colored from the three custom properties the page sets inline
+ * (--lane-color, --lane-ink, --lane-wash), which come from THEMES in
+ * server/config/achievements.js. The FILL/TEXT split matters here: amber and
+ * teal are both lane colors and both fail contrast as text on parchment, so
+ * the color only ever fills a shape, and text uses --lane-ink. */
+.achievement-lane {
+  margin-bottom: 1rem;
+  /* Matches .card exactly -- parchment, 2px border, 10px radius. A lane that
+     sat on --color-panel read as a different kind of object from the summary
+     card directly above it. */
+  background: var(--color-parchment);
+  border: 2px solid var(--color-border);
+  border-radius: 10px;
+  /* Clips the head's wash into the rounded corners. */
+  overflow: hidden;
+}
+
+.achievement-lane-heading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.achievement-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  background: var(--lane-wash);
+  border: 0;
+  border-bottom: 2px solid var(--lane-color);
+  color: inherit;
+  text-align: left;
+}
+
+/* Folded: nothing below it, so the rule has nothing to divide. */
+.achievement-lane-head[aria-expanded="false"] {
+  border-bottom-width: 0;
+}
+
+/* The teacher's embedded view disables the control rather than hiding it, so
+   the head still reads identically. Bootstrap would otherwise grey it out and
+   make a perfectly readable header look broken. */
+.achievement-lane-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.achievement-lane-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--lane-color);
+  color: #fff;
+  font-size: 1rem;
+}
+
+.achievement-lane-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.achievement-lane-name {
+  font-weight: 700;
+  color: var(--lane-ink);
+}
+
+/* Carries the lane's one-line description while open, and what to chase while
+   folded -- a folded lane reporting only "6/18" is a menu item. */
+.achievement-lane-blurb {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+/* Lane progress, shown in the head whether open or folded. Deliberately small:
+   the per-family bars inside are the detail, this is only the shape of it. */
+.achievement-lane-meter {
+  flex: 1 1 4rem;
+  max-width: 8rem;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.achievement-lane-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--lane-color);
+}
+
+.achievement-lane-count {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--color-parchment);
+  color: var(--lane-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A finished lane earns the solid fill. This is where a lane title would hang
+   off once titles exist. */
+.achievement-lane-count[data-complete="true"] {
+  background: var(--lane-color);
+  color: #fff;
+}
+
+.achievement-lane-chevron {
+  flex: 0 0 auto;
+  color: var(--lane-ink);
+  transition: rotate 0.18s ease;
+}
+
+.achievement-lane-head[aria-expanded="false"] .achievement-lane-chevron {
+  rotate: -90deg;
+}
+
+/* Families inside a lane. The lane is the card, so these are plain rows
+   divided by hairlines -- a card inside a card reads as clutter. */
+.achievement-family {
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.achievement-lane-body .col-12:first-child .achievement-family {
+  border-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-lane-chevron {
+    transition: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .achievement-lane-meter {
+    display: none;
+  }
+}
+
+/* Claiming rewards.
+ *
+ * Achievements unlock wherever the student happens to be -- attachAchievements
+ * evaluates on every mutation -- so the payout used to land silently in a
+ * balance nobody was looking at. Rewards now wait to be collected here, which
+ * means the press has to be findable: a child who does not notice it is worse
+ * off than when rewards paid themselves. Hence a banner at the very top of the
+ * page, not just a button inside a row. */
+.achievement-claim-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1.1rem;
+  border: 2px solid var(--color-amber);
+  border-radius: 10px;
+  background: var(--wash-amber);
+}
+
+.achievement-claim-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-amber);
+  color: #fff;
+  font-size: 1.2rem;
+}
+
+.achievement-claim-banner-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.achievement-claim-banner-body strong {
+  color: var(--color-amber-ink);
+  font-size: 1.05rem;
+}
+
+.achievement-claim-banner-body span {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.achievement-claim-banner .achievement-claim {
+  margin-left: auto;
+}
+
+/* Themed through --bs-btn-* rather than by setting background and color.
+ * Overriding the properties leaves Bootstrap's hover, focus, active and
+ * disabled states on their own defaults, which is what had buttons flashing
+ * blue across the app. All six states or none.
+ *
+ * Deep gold with white text, not bright gold with black. --color-amber behind
+ * dark text is legible but reads as a warning label rather than a reward;
+ * --color-amber-ink carries white at 5.9:1 and still looks like treasure. */
+.btn.achievement-claim {
+  --bs-btn-bg: var(--color-amber-ink);
+  --bs-btn-border-color: var(--color-amber-ink);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #5e430e;
+  --bs-btn-hover-border-color: #5e430e;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #5e430e;
+  --bs-btn-active-border-color: #5e430e;
+  --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: var(--color-amber-ink);
+  --bs-btn-disabled-border-color: var(--color-amber-ink);
+  --bs-btn-disabled-color: #fff;
+  border-width: 2px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The claim column, held open on every family row whether or not anything is
+   waiting. Reserving the width is what keeps each row's "150 / 250" at the same
+   place down the page -- a column that only appeared on claimable rows pushed
+   the one beside it and the counts stopped lining up. */
+.achievement-claim-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  flex: 0 0 7.5rem;
+}
+
+/* What pressing it pays, under the button rather than on it so the button can
+   stay "Claim" when the reward is an item or a title. */
+.achievement-claim-amount {
+  color: var(--color-amber-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* The same slot when nothing is waiting: what the NEXT tier pays, stated
+   quietly so it reads as a thing to come rather than a thing to collect. */
+.achievement-claim-amount[data-upcoming="true"] {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+/* Too narrow to hold a column beside the badges; it takes its own line, and
+   does so on every row alike. */
+@media (max-width: 575.98px) {
+  .achievement-claim-slot {
+    flex-basis: 100%;
+  }
+}
+
+/* Shown after the banner has gone, so collecting ends on something rather than
+   on the page falling silent. */
+.achievement-claimed-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1.1rem;
+  border: 2px solid var(--color-green);
+  border-radius: 10px;
+  background: var(--wash-green);
+  color: var(--color-green-ink);
+  font-weight: 700;
+}
+
+@keyframes rewardWaiting {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.72; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-tier[data-claimable="true"] {
+    animation: none;
+  }
+}
+
+/* The claim column on a family with nothing left to pay. */
+.achievement-claim-done {
+  color: var(--color-amber);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+/* "Almost there" cards that lead somewhere.
+ *
+ * The three nearest families are the ones worth launching into, which is why
+ * the Go affordance lives here rather than in every row of the list below: the
+ * navbar already reaches Training, Pet, Shop and Battle in one tap, so a button
+ * per row would mostly be a second route to a place the student can already
+ * get to. The exception, and the reason this earns its keep, is the fact
+ * families -- those links carry ?operation= and land on the right drill.
+ *
+ * A card with nowhere to go stays a plain div. Growing Up, Regular and
+ * Classroom Star have no page to send anyone to, and being close to one of
+ * them is still worth saying. */
+a.achievement-near-card {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+a.achievement-near-card:hover,
+a.achievement-near-card:focus-visible {
+  border-color: var(--color-green);
+  background: var(--wash-green);
+}
+
+/* Pushed to the far edge, so the three cards' Go labels line up with each
+   other rather than trailing whatever the family is called. */
+.achievement-near-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--color-green-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.achievement-near-card {
+    transition: none;
+  }
 }

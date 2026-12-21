@@ -726,7 +726,7 @@ router.get("/:id/insights", protect, async (req, res) => {
         // only count those still on the roster against the roster total.
         const currentStudents = new Set(classroom.students.map((id) => id.toString()));
 
-        const recognisedCurrent = summary.students.filter((id) =>
+        const recognizedCurrent = summary.students.filter((id) =>
             currentStudents.has(id.toString())
         ).length;
 
@@ -736,7 +736,7 @@ router.get("/:id/insights", protect, async (req, res) => {
             summary: {
                 awards: summary.count,
                 points: summary.points,
-                studentsRecognised: recognisedCurrent,
+                studentsRecognized: recognizedCurrent,
                 studentsTotal: classroom.students.length,
             },
             byReason: byReason.map((r) => ({
@@ -777,7 +777,7 @@ router.get("/:id/students-overview", protect, async (req, res) => {
         // Every pet for these students, in one query: the active ones for the
         // care columns, all of them for the student level.
         // Most recent teacher award per student in this classroom, so the
-        // overview can show who has not been recognised lately.
+        // overview can show who has not been recognized lately.
         const lastAwards = await PointTransaction.aggregate([
             {
                 $match: {
@@ -817,7 +817,7 @@ router.get("/:id/students-overview", protect, async (req, res) => {
                 username: student.username,
                 points: student.points,
                 studentLevel: levelFromTotalXp(xpByStudent.get(student._id.toString()) || 0),
-                lastRecognisedAt: lastAwardByStudent.get(student._id.toString()) || null,
+                lastRecognizedAt: lastAwardByStudent.get(student._id.toString()) || null,
                 pet: pet
                     ? {
                             name: pet.name,

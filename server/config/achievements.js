@@ -16,9 +16,71 @@
 // family clean; the orphaned records are simply never read again. Renaming the
 // display `name` alone is always safe.
 
+// Themes group the families into lanes on the achievements page.
+//
+// Fourteen families rendered as one flat list gave a student no way to say "I'm
+// going for THAT" -- every row looked like every other row, and the only
+// visible goal was a distant 42. A lane is an identity you can pick.
+//
+// Grouping is DISPLAY ONLY. It touches no metric and no threshold, so the key
+// rule above does not apply: every existing earn record carries over untouched
+// and nothing is orphaned by rearranging these.
+//
+// `color` is a fill (the header rule and the icon chip); `ink` is the same hue
+// at text contrast. Amber and teal fail as text on parchment, which is why the
+// two are separate -- see the palette note in client/src/index.css.
+const THEMES = [
+    {
+        key: "scholar",
+        name: "Scholar",
+        icon: "bi-mortarboard-fill",
+        blurb: "Learn your facts by heart",
+        color: "var(--color-teal)",
+        ink: "var(--color-teal-ink)",
+        wash: "var(--wash-teal)",
+    },
+    {
+        key: "keeper",
+        name: "Keeper",
+        icon: "bi-heart-fill",
+        blurb: "Look after your pet",
+        color: "var(--color-green)",
+        ink: "var(--color-green-ink)",
+        wash: "var(--wash-green)",
+    },
+    {
+        key: "champion",
+        name: "Champion",
+        icon: "bi-shield-fill",
+        blurb: "Win your battles",
+        color: "var(--color-rust)",
+        ink: "var(--color-rust-ink)",
+        wash: "var(--wash-rust)",
+    },
+    {
+        key: "collector",
+        name: "Collector",
+        icon: "bi-bag-fill",
+        blurb: "Gather pets and items",
+        color: "var(--color-plum)",
+        ink: "var(--color-plum-ink)",
+        wash: "var(--wash-plum)",
+    },
+    {
+        key: "classroom",
+        name: "Classroom",
+        icon: "bi-star-fill",
+        blurb: "Show up and earn points",
+        color: "var(--color-amber)",
+        ink: "var(--color-amber-ink)",
+        wash: "var(--wash-amber)",
+    },
+];
+
 const ACHIEVEMENTS = [
     {
         key: "caretaker",
+        theme: "keeper",
         name: "Caretaker",
         icon: "bi-heart-fill",
         metric: "careActions",
@@ -31,6 +93,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "perfectDay",
+        theme: "keeper",
         name: "Perfect Day",
         icon: "bi-calendar-check-fill",
         metric: "perfectDays",
@@ -43,6 +106,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "studentLevel",
+        theme: "keeper",
         name: "Growing Up",
         icon: "bi-graph-up-arrow",
         // Student level, not the ACTIVE pet's level. Reading the active pet
@@ -62,6 +126,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "collector",
+        theme: "collector",
         name: "Item Collector",
         icon: "bi-bag-fill",
         metric: "itemsOwned",
@@ -74,6 +139,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "petCollector",
+        theme: "collector",
         name: "Pet Collector",
         icon: "bi-collection-fill",
         metric: "petsOwned",
@@ -91,6 +157,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "monsterHunter",
+        theme: "champion",
         name: "Monster Hunter",
         icon: "bi-shield-fill",
         metric: "monsterIndex",
@@ -103,6 +170,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "regular",
+        theme: "classroom",
         name: "Regular",
         icon: "bi-sun-fill",
         metric: "activeDays",
@@ -115,6 +183,7 @@ const ACHIEVEMENTS = [
     },
     {
         key: "classroomStar",
+        theme: "classroom",
         name: "Classroom Star",
         icon: "bi-star-fill",
         metric: "pointsEarned",
@@ -125,17 +194,119 @@ const ACHIEVEMENTS = [
             { threshold: 1000, points: 50, cosmeticKey: null },
         ],
     },
+    // One family per operation.
+    //
+    // There used to be a single `factsMastered` counting every operation at
+    // once, under the name "Times Table" -- so mastering addition facts
+    // advanced a multiplication achievement. Splitting it is a METRIC change,
+    // which per the rule above means new keys: the old earns are orphaned and
+    // never read again, and the points already granted stay with the student.
+    //
+    // Thresholds are the same for all four even though the commutative
+    // operations have 78 facts and the others 144. 60 is reachable in every
+    // one of them, which is what matters; division and subtraction simply
+    // have more headroom above it.
+    {
+        key: "factsAdd",
+        theme: "scholar",
+        name: "Addition Facts",
+        icon: "bi-plus-lg",
+        metric: "factsAdd",
+        describe: (n) => `Make ${n} addition facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "factsSub",
+        theme: "scholar",
+        name: "Subtraction Facts",
+        icon: "bi-dash-lg",
+        metric: "factsSub",
+        describe: (n) => `Make ${n} subtraction facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "factsMul",
+        theme: "scholar",
+        name: "Times Table",
+        icon: "bi-x-lg",
+        metric: "factsMul",
+        describe: (n) => `Make ${n} multiplication facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "factsDiv",
+        theme: "scholar",
+        name: "Division Facts",
+        icon: "bi-slash-lg",
+        metric: "factsDiv",
+        describe: (n) => `Make ${n} division facts automatic`,
+        // Counted by the HIGH-WATER mark, so a later slip can never
+        // contradict an earn record that is permanent.
+        tiers: [
+            { threshold: 10, points: 10 },
+            { threshold: 30, points: 25 },
+            { threshold: 60, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "questionsAnswered",
+        theme: "scholar",
+        name: "Practice Makes Perfect",
+        icon: "bi-pencil-fill",
+        metric: "trainingQuestions",
+        describe: (n) => `Answer ${n} training questions`,
+        tiers: [
+            { threshold: 100, points: 10 },
+            { threshold: 500, points: 25 },
+            { threshold: 2000, points: 50, cosmeticKey: null },
+        ],
+    },
+    {
+        key: "perfectSets",
+        theme: "scholar",
+        name: "Flawless",
+        icon: "bi-check-circle-fill",
+        metric: "perfectSets",
+        describe: (n) => `Finish ${n} training ${n === 1 ? "set" : "sets"} with no mistakes`,
+        // This replaces the consecutive-day family that was considered and
+        // rejected: some students have no daily access, so a streak would
+        // punish circumstance rather than effort. Quality within a single
+        // sitting is something any student can reach on their own schedule.
+        tiers: [
+            { threshold: 1, points: 10 },
+            { threshold: 10, points: 25 },
+            { threshold: 50, points: 50, cosmeticKey: null },
+        ],
+    },
 ];
 
 const TIER_NAMES = ["Bronze", "Silver", "Gold"];
 
-// Frame colours for the badge. Gold reuses the existing palette amber.
+// Frame colors for the badge. Gold reuses the existing palette amber.
 //
 // Silver is a darker pewter than the obvious #aab0b6: against the parchment
 // background a light silver sat at roughly 2.6:1, too close both to the page
 // and to the unearned state. Unearned badges are also distinguished by SHAPE
-// (dashed, unfilled) rather than by being greyed out, because a grey silver
+// (dashed, unfilled) rather than by being greyed out, because a gray silver
 // badge and a greyed-out bronze one are the same thing to look at.
 const TIER_COLORS = ["#cd7f32", "#7f8c99", "var(--color-amber)"];
 
-module.exports = { ACHIEVEMENTS, TIER_NAMES, TIER_COLORS };
+module.exports = { ACHIEVEMENTS, THEMES, TIER_NAMES, TIER_COLORS };

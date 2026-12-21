@@ -75,7 +75,7 @@ export default function ClassroomInsights() {
     const { summary, byReason, byWeek, classroom } = data;
     const maxReason = Math.max(...byReason.map((r) => r.count), 1);
     const maxWeek = Math.max(...byWeek.map((w) => w.count), 1);
-    const notRecognised = summary.studentsTotal - summary.studentsRecognised;
+    const notRecognized = summary.studentsTotal - summary.studentsRecognized;
 
     return (
         <div className="container py-4">
@@ -106,7 +106,7 @@ export default function ClassroomInsights() {
                 {[
                     { label: "Awards given", value: summary.awards },
                     { label: "Points awarded", value: summary.points },
-                    { label: "Students recognised", value: `${summary.studentsRecognised} of ${summary.studentsTotal}` },
+                    { label: "Students recognized", value: `${summary.studentsRecognized} of ${summary.studentsTotal}` },
                 ].map((card) => (
                     <div className="col-md-4" key={card.label}>
                         <div className="card shadow-sm p-3 h-100">
@@ -117,10 +117,10 @@ export default function ClassroomInsights() {
                 ))}
             </div>
 
-            {notRecognised > 0 && (
+            {notRecognized > 0 && (
                 <div className="alert alert-warning">
-                    {notRecognised} {notRecognised === 1 ? "student has" : "students have"} not received
-                    points in this period. Sort by <strong>Least Recently Recognised</strong> in the{" "}
+                    {notRecognized} {notRecognized === 1 ? "student has" : "students have"} not received
+                    points in this period. Sort by <strong>Least Recently Recognized</strong> in the{" "}
                     <Link to={`/teacher/classrooms/${id}/students`}>student overview</Link> to see who.
                 </div>
             )}

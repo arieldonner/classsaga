@@ -28,7 +28,9 @@ const pointTransactionSchema = new mongoose.Schema(
         },
         type: {
             type: String,
-            enum: ["award", "spend", "login", "achievement"],
+            // Classroom Star counts only "award", so training and achievement income
+            // cannot inflate the teacher's own signal.
+            enum: ["award", "spend", "login", "achievement", "training"],
             default: "award",
         },
         batchId: {

@@ -23,7 +23,7 @@ const COMMON = new Set([
 
 // Collapse leetspeak and separators so "P@ssw0rd" and "pass-word" are caught
 // by the same blocklist entry.
-const normalise = (value) =>
+const normalize = (value) =>
     value
         .toLowerCase()
         .replace(/[@]/g, "a")
@@ -33,12 +33,12 @@ const normalise = (value) =>
         .replace(/[3]/g, "e")
         .replace(/[^a-z]/g, "");
 
-// The blocklist has to be compared in both forms: normalising only the input
+// The blocklist has to be compared in both forms: normalizing only the input
 // let "abc123" through, since it collapses to "abcie" while the list held the
-// raw spelling. Entries that normalise to nothing (all-digit ones) are
+// raw spelling. Entries that normalize to nothing (all-digit ones) are
 // dropped, or every numeric password would match the empty string.
-const COMMON_NORMALISED = new Set(
-    [...COMMON].map(normalise).filter(Boolean)
+const COMMON_NORMALIZED = new Set(
+    [...COMMON].map(normalize).filter(Boolean)
 );
 
 // `identity` is the username or email the password would sit beside.
@@ -58,20 +58,20 @@ const validatePassword = (password, { role = "student", identity = "", name = ""
     }
 
     const lower = password.toLowerCase();
-    const cleaned = normalise(password);
+    const cleaned = normalize(password);
 
-    if (COMMON.has(lower) || (cleaned && COMMON_NORMALISED.has(cleaned))) {
+    if (COMMON.has(lower) || (cleaned && COMMON_NORMALIZED.has(cleaned))) {
         return "That password is too common. Please choose another.";
     }
 
     // The single most likely weak choice in a classroom.
     const local = String(identity).split("@")[0];
 
-    if (local && cleaned && normalise(local) === cleaned) {
+    if (local && cleaned && normalize(local) === cleaned) {
         return "Your password cannot be the same as your username.";
     }
 
-    if (name && cleaned && normalise(name) === cleaned) {
+    if (name && cleaned && normalize(name) === cleaned) {
         return "Your password cannot be your name.";
     }
 

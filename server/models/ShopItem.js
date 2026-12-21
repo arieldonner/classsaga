@@ -7,6 +7,18 @@ const shopItemSchema = new mongoose.Schema(
             required: true,
             trim: true,
         },
+        // Stable identifier for items that CODE has to find -- the cake handed
+        // out for a completed training set, exclusive achievement cosmetics.
+        // Looking those up by `name` means renaming an item in the shop
+        // silently breaks the reward that grants it. Sparse: only items the
+        // code reaches for need one.
+        key: {
+            type: String,
+            default: null,
+            trim: true,
+            unique: true,
+            sparse: true,
+        },
         description: {
             type: String,
             default: "",
@@ -14,12 +26,16 @@ const shopItemSchema = new mongoose.Schema(
         },
         category: {
             type: String,
-            enum: ["food", "toy", "care", "background", "accessory", "pet"],
+            // A "token" buys an extra fight on a day the free battle is
+            // spent. Earned in Training, and also sold.
+            enum: ["food", "toy", "care", "background", "accessory", "pet", "token"],
             required: true,
         },
         itemType: {
             type: String,
-            enum: ["consumable", "cosmetic", "pet"],
+            // A token is spent, but not ON the pet -- it is consumed by the
+            // battle route, so it must not offer the inventory's Use button.
+            enum: ["consumable", "cosmetic", "pet", "token"],
             required: true,
         },
         cost: {
