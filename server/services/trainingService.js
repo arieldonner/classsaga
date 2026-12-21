@@ -584,7 +584,17 @@ const completeSet = async ({ session, student, dateKey }) => {
     const advancedCount = answered.filter((q) => q.advanced).length;
     const automaticFacts = answered
         .filter((q) => q.advanced && q.levelAfter === MASTERY.AUTOMATIC)
-        .map((q) => ({ a: q.a, b: q.b, answer: q.answer }));
+        // a and b identify the fact; shownA and shownB are how it was ASKED,
+        // which is what the summary has to print. Sending only the stored pair
+        // had the list render a division fact as "8 / 7 = 7" instead of
+        // "56 / 8 = 7" -- the same slip the teacher's needs-work chips had.
+        .map((q) => ({
+            a: q.a,
+            b: q.b,
+            shownA: q.shownA,
+            shownB: q.shownB,
+            answer: q.answer,
+        }));
     const automaticCount = automaticFacts.length;
 
     // The day record. Upserted without the cap filter first, so the

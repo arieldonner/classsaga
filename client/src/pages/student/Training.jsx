@@ -1297,7 +1297,7 @@ const Training = () => {
                                 <div className="d-flex flex-wrap gap-2 mt-2">
                                     {summary.automaticFacts.map((f) => (
                                         <span key={`${f.a}:${f.b}`} className="training-earned-fact">
-                                            {f.a} {symbol} {f.b} = {f.answer}
+                                            {f.shownA} {symbol} {f.shownB} = {f.answer}
                                         </span>
                                     ))}
                                 </div>
