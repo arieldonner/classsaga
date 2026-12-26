@@ -198,6 +198,97 @@ Every one of these must verify the classroom belongs to `req.user._id`, not
 merely that the caller is a teacher. The existing teacher routes check
 `req.user.role !== "teacher"` and then check ownership; follow that.
 
+### The create route must whitelist, not spread
+
+A teacher-authored item is the first untrusted row in the `ShopItem`
+collection. Every existing row was curated by hand in Atlas, and
+`POST /api/shop/buy` trusts the catalog completely -- it reads `itemType`,
+`petSpecies`, `cost`, and `unlockLevel` out of the document and acts on them
+directly, because until now a human had vouched for all four.
+
+So the create and edit routes must pick fields explicitly:
+
+- Accept only `name`, `description`, `cost`, `stock`, `limitPerStudent`,
+  `unlockLevel`, and the target `classroom`.
+- Set `category` and `itemType` to `"privilege"` server-side. Do not read them
+  from the body.
+- Leave every pet field at its default. Never accept `petSpecies`, `xpValue`,
+  `effectType`, `strengthValue`, `speedValue`, `defenseValue`, or `equipSlots`.
+- Bound `cost` (non-negative, and a sane ceiling) and trim and length-cap
+  `name` and `description`, which are rendered in the student shop.
+
+Spreading `req.body` into `ShopItem.create` would let a teacher token author
+`{ itemType: "pet", petSpecies: "babydragon", cost: 0 }` and mint pets through
+the ordinary buy route. The enums are a schema guard, not an authorization
+guard -- `"pet"` is a legal value, just not a legal value *here*.
+
+### Only teacher items are editable, and `classroom` is why
+
+A teacher must be able to edit and remove their own privileges and nothing
+else. That guard needs no special-casing, because the scope field already is
+it: built-in items carry `classroom: null`, so a route that requires *this
+item's classroom belongs to `req.user._id`* can never match one. There is no
+classroom to own, so no teacher token can pass the check.
+
+Checking `itemType === "privilege"` as well is cheap and worth keeping, but it
+is the redundant guard, not the real one. The same check covers edit and
+delete.
+
+Delete is always `isActive: false`. A hard delete leaves `InventoryItem` and
+`RewardRedemption` rows pointing at nothing, and the inventory grid
+dereferences the populated item without a null guard -- one removed row
+crashes the pet page for every student still holding it.
+
+## Pricing: a per-classroom scale, not per-item editing
+
+Teachers will ask to change the price of the built-in items. The request is
+legitimate and the obvious implementation is wrong.
+
+**The real problem is that progression is a ratio.** The teacher sets the award
+rate; the catalog sets the prices; what a student experiences is the quotient.
+A tutor awarding 20 points a session reaches a 500-point pet in 25 sessions. A
+classroom awarding 100 a day reaches it in a week. The product is currently
+tuned for exactly one award rate, and every teacher whose rate differs gets a
+shop that is either trivial or hopeless.
+
+**Per-item editing is the wrong fix.** Mechanically, `ShopItem` rows are
+global -- there is no per-classroom copy, so a teacher editing `cost` edits it
+for every classroom in the product. Making it per-classroom means an override
+collection, a join on every shop read, and an answer to which price applies to a
+student enrolled in two classrooms. And by design, the *relative* prices are
+the game balance: food cheap, cosmetics mid, pets expensive, tuned against the
+level curve and battle difficulty. Per-item editing lets a teacher invert that
+ordering, after which "the game is too easy" is a support conversation about
+their own configuration.
+
+**Build one multiplier per classroom instead.**
+
+```js
+// Scales the built-in catalog to this classroom's award rate. The teacher
+// controls how many points a student earns; this controls what those points
+// are worth, which is the other half of the same ratio.
+//
+// Teacher-authored privileges ignore it -- those costs were chosen
+// deliberately for this classroom and are already in the right units.
+economyScale: {
+    type: Number,
+    default: 1,
+    min: 0.25,
+    max: 4,
+},
+```
+
+Apply it when reading the shop and **recompute it server-side in `/buy`**;
+never trust a price sent by the client. Keep the relative ordering intact,
+require no per-item work from the teacher, and surface it in
+`ClassroomSettings` beside Details and Join Code.
+
+Two cautions. Changing the scale mid-term changes what students are already
+saving for, so the UI should say so -- a child who has banked 400 toward a
+500-point pet should not find it now costs 1000. And a student in two
+classrooms has two scales; take the lowest, which is the most generous and the
+least likely to produce a complaint.
+
 Student-side, changed:
 
 - `GET /api/shop/items` — widen the filter to the union:
@@ -268,6 +359,8 @@ there.
    honest for a one-tutor pilot.
 3. `RewardRedemption`, the queue, honor/decline, refunds.
 4. The teacher bell.
+5. `economyScale`, independent of the four above and shippable whenever. It
+   touches the shop read and `/buy`, not the redemption path at all.
 
 Steps 1 and 2 are usable on their own in the pilot, which is worth something.
 
