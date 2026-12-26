@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "./Avatar";
+import NotificationBell from "./NotificationBell";
 
 export default function Navbar() {
     const { user, logout } = useAuth();
@@ -14,6 +15,8 @@ export default function Navbar() {
     // One piece of state avoids the whole category of problem.
     const [menuOpen, setMenuOpen] = useState(false);
     const navRef = useRef(null);
+
+    const isStudent = user?.role === "student";
 
     // Navigating closes it, which is what a nav menu should do anyway.
     useEffect(() => {
@@ -115,6 +118,8 @@ export default function Navbar() {
 
             {user && (
                 <div className="d-flex align-items-center">
+                    {isStudent && <NotificationBell />}
+
                     <Link
                         className="me-3 fw-semibold student-link d-flex align-items-center gap-2"
                         to="/settings"

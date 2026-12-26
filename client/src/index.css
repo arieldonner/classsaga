@@ -1282,3 +1282,182 @@ a.achievement-near-card:focus-visible {
     transition: none;
   }
 }
+
+/* The notification bell and its list.
+ *
+ * In the header block beside the avatar rather than on the Achievements nav
+ * link, because that link lives in .nav-links, which collapses behind the
+ * hamburger below md -- a count there would only be visible once the student
+ * had already opened the menu to go where it was pointing.
+ *
+ * Two kinds of thing land in the list and they behave differently: an unclaimed
+ * reward stays counted until it is claimed, a teacher's point award stops
+ * counting once the list has been opened. See notificationRoutes.js. */
+.nav-bell-wrap {
+  position: relative;
+  margin-right: 1rem;
+}
+
+/* No frame. It was borrowed from .nav-burger, but that button only appears
+   below md and at the far other end of the bar, so the two never actually sat
+   together -- the box just made a bare icon look boxed. The round shape is
+   only here to carry the hover tint. */
+.nav-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.nav-bell:hover,
+.nav-bell[aria-expanded="true"] {
+  background: var(--wash-green);
+  color: var(--color-text);
+}
+
+/* Keyboard users lose the hover tint, so the ring is the only thing left to
+   show focus now that there is no border to recolor. */
+.nav-bell:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+  color: var(--color-text);
+}
+
+/* Shown even at zero, quietly. A control that appears and disappears is harder
+   to learn than one that is always in the same place. */
+.nav-bell[data-waiting="true"] {
+  color: var(--color-amber-ink);
+  animation: bellWaiting 2.4s ease-in-out infinite;
+}
+
+@keyframes bellWaiting {
+  0%, 88%, 100% { rotate: 0deg; }
+  91%           { rotate: 10deg; }
+  94%           { rotate: -8deg; }
+  97%           { rotate: 4deg; }
+}
+
+/* Rust, not amber: this is the one thing in the header that has to win
+   attention, and the reward palette is already all over that bar. */
+.nav-bell-count {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  min-width: 1.15rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-rust);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
+/* Right-aligned to the bell and clamped to the viewport, so on a phone it
+   cannot hang off the edge of a sticky header. */
+.nav-bell-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 1090;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(26rem, 70vh);
+  overflow-y: auto;
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-parchment);
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.15);
+}
+
+.nav-bell-head {
+  padding: 0.65rem 0.9rem;
+  border-bottom: 2px solid var(--color-border);
+  background: var(--color-panel);
+  font-weight: 700;
+}
+
+.nav-bell-empty {
+  margin: 0;
+  padding: 1.1rem 0.9rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.nav-bell-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-bell-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nav-bell-list li:last-child .nav-bell-item {
+  border-bottom: 0;
+}
+
+.nav-bell-item:hover,
+.nav-bell-item:focus-visible {
+  background: var(--wash-green);
+  color: var(--color-text);
+}
+
+/* Not yet dealt with. A left edge rather than a bold row: a list where most
+   rows shout reads the same as one where none do. */
+.nav-bell-item[data-unread="true"] {
+  box-shadow: inset 3px 0 0 var(--color-amber);
+}
+
+.nav-bell-item-icon {
+  flex: 0 0 auto;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.nav-bell-item-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nav-bell-item-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.nav-bell-item-detail {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  /* A teacher types the reason, so it can be any length. */
+  overflow-wrap: anywhere;
+}
+
+.nav-bell-item-time {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-bell[data-waiting="true"] {
+    animation: none;
+  }
+}
