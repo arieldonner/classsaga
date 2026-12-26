@@ -352,17 +352,33 @@ there.
 
 ## Phasing
 
+**One branch for the whole loop**, because it does not split cleanly. The
+tempting cut -- ship authoring and purchasing first, add the queue later --
+does not work: a privilege is tracked by its redemption, not by an
+`InventoryItem`, so a buy path that predates `RewardRedemption` either writes
+inventory rows that later need converting or drops the purchase on the floor.
+The model has to arrive with the buy path.
+
+Within the branch, in order:
+
 1. `classroom`, `stock`, `limitPerStudent` on `ShopItem`; the two enum values;
    the widened shop query. Nothing visible yet, nothing breaks.
-2. Teacher item authoring UI. Items appear in the student shop and can be
-   bought. No queue yet — v1 could simply trust the teacher to notice, which is
-   honest for a one-tutor pilot.
-3. `RewardRedemption`, the queue, honor/decline, refunds.
-4. The teacher bell.
-5. `economyScale`, independent of the four above and shippable whenever. It
-   touches the shop read and `/buy`, not the redemption path at all.
+2. The `RewardRedemption` model.
+3. Teacher authoring routes and UI, with the whitelist rules above.
+4. The student buy path for `itemType: "privilege"` -- stock, per-student
+   limit, deduct, redemption.
+5. The teacher queue: list, honor, decline, refund.
+6. The student's own "waiting on your teacher" view.
 
-Steps 1 and 2 are usable on their own in the pilot, which is worth something.
+Steps 1 through 5 are the minimum that behaves correctly. Step 6 can slip a
+day; a pilot student will ask their tutor out loud.
+
+**Separate branches afterward**, both genuinely independent:
+
+- The teacher bell. Needs the queue to exist first, touches only
+  `buildNotifications`.
+- `economyScale`. Touches the shop read and `/buy` and nothing in the
+  redemption path. Shippable whenever, including before any of this.
 
 ---
 
