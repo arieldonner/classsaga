@@ -324,6 +324,49 @@ const claimRewards = async (studentId, targets = null) => {
     return { claimed, pointsGranted: pointsToGrant };
 };
 
+// The rewards sitting unclaimed, as notification items.
+//
+// Deliberately cheap: one indexed query on the earn records and no metric
+// gathering at all. The navbar asks for this on every page load, so it must not
+// cost what the achievements page costs.
+//
+// It also does NOT evaluate, which means a threshold crossed since the last
+// mutation is not listed here. That is the right trade: evaluation already runs
+// on every student mutation, and the client adds newly unlocked tiers from the
+// same event that fires the toast.
+const pendingRewardItems = async (studentId) => {
+    const earns = await AchievementEarn.find(
+        { student: studentId },
+        { key: 1, tier: 1, granted: 1, earnedAt: 1 }
+    ).lean();
+
+    const byId = new Map(earns.map((e) => [`${e.key}:${e.tier}`, e]));
+    const items = [];
+
+    for (const def of ACHIEVEMENTS) {
+        for (let i = 0; i < def.tiers.length; i++) {
+            const earn = byId.get(`${def.key}:${i + 1}`);
+            if (!earn) continue;
+
+            const owed = owedBy(def.tiers[i], earn);
+            if (!hasOwed(owed)) continue;
+
+            items.push({
+                key: def.key,
+                tier: i + 1,
+                name: def.name,
+                tierName: TIER_NAMES[i],
+                tierColor: TIER_COLORS[i],
+                icon: def.icon,
+                points: owed.points,
+                at: earn.earnedAt ?? null,
+            });
+        }
+    }
+
+    return items;
+};
+
 // What a tier pays, described for display.
 //
 // Returned as a LIST so the page renders whatever a tier happens to carry
@@ -399,4 +442,10 @@ const buildBoard = async (studentId, metrics) => {
     });
 };
 
-module.exports = { evaluate, gatherMetrics, buildBoard, claimRewards };
+module.exports = {
+    evaluate,
+    gatherMetrics,
+    buildBoard,
+    claimRewards,
+    pendingRewardItems,
+};

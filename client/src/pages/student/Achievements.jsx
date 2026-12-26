@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/api";
 import AchievementBadge from "../../components/AchievementBadge";
+import { publishPendingRewards } from "../../utils/achievementBus";
+
+// Kept in step with the navbar's bell. The board is the authoritative answer to
+// "how many rewards are waiting", so every time this page receives one it says
+// so -- the bell otherwise only ever counts upward from unlock events.
+const countClaimable = (board) =>
+    board.reduce((n, f) => n + f.tiers.filter((t) => t.claimable).length, 0);
 
 // Everything a tier pays, spelled out. The board sends rewards as a list, so
 // nothing here knows which kinds exist -- see describeRewards in
@@ -257,8 +264,10 @@ export default function Achievements({
                 targets ? { targets } : {}
             );
 
-            setBoard(res.data.board ?? []);
+            const next = res.data.board ?? [];
+            setBoard(next);
             if (res.data.themes) setThemes(res.data.themes);
+            publishPendingRewards(countClaimable(next));
             if (res.data.pointsGranted > 0) {
                 setJustClaimed(res.data.pointsGranted);
             }
@@ -290,6 +299,7 @@ export default function Achievements({
                 const next = res.data.board ?? [];
                 setBoard(next);
                 setThemes(res.data.themes ?? []);
+                if (!studentId) publishPendingRewards(countClaimable(next));
 
                 onSummaryRef.current?.({
                     earned: next.reduce(

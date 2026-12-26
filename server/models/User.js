@@ -71,6 +71,22 @@ const userSchema = new mongoose.Schema(
             enum: ["wolfy", "pengu", "snazake", "slimepet", "prickling", "dustbunny", "babydragon", null],
             default: null,
         },
+
+        // When the student last opened the notification list.
+        //
+        // One timestamp rather than a read flag per notification, because the
+        // only thing that needs one is a teacher's point award: it is a message,
+        // and seeing it is the whole of dealing with it. An unclaimed
+        // achievement reward needs no flag at all -- it clears by being
+        // claimed, and marking it read on sight would stop the bell doing the
+        // one job it was added for.
+        //
+        // Null means everything is new, which is the right answer for a student
+        // who has never opened the list.
+        notificationsSeenAt: {
+            type: Date,
+            default: null,
+        },
     },
     { timestamps: true }
 );

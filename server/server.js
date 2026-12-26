@@ -11,6 +11,7 @@ const shopRoutes = require("./routes/shopRoutes");
 const inventoryRoutes = require("./routes/inventoryRoutes");
 const battleRoutes = require("./routes/battleRoutes");
 const achievementRoutes = require("./routes/achievementRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 const trainingRoutes = require("./routes/trainingRoutes");
 const attachAchievements = require("./middleware/attachAchievements");
 
@@ -38,6 +39,9 @@ app.use("/api/inventory", attachAchievements, inventoryRoutes);
 app.use("/api/battle", attachAchievements, battleRoutes);
 app.use("/api/training", attachAchievements, trainingRoutes);
 app.use("/api/achievements", achievementRoutes);
+// No attachAchievements: the bell reads state, and evaluating on a read of
+// the notification list would be five extra queries per page load.
+app.use("/api/notifications", notificationRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
