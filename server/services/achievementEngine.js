@@ -309,10 +309,26 @@ const claimRewards = async (studentId, targets = null) => {
         }
     }
 
+    // The balance AFTER the increment, so the caller can hand the client a
+    // number to display. Without it the navbar keeps rendering whatever was in
+    // localStorage at login: the points really move, the student just cannot
+    // see them move, which reads exactly like a payment that failed.
+    //
+    // Null when nothing was owed. A double-click pays nothing on its second
+    // press, and that press must not overwrite the display.
+    let newBalance = null;
+
     if (pointsToGrant > 0) {
         // $inc rather than read-modify-write: a battle reward or login bonus
         // landing at the same moment would otherwise clobber one of the two.
-        await User.findByIdAndUpdate(studentId, { $inc: { points: pointsToGrant } });
+        // `new: true` costs nothing extra and saves a second read.
+        const updated = await User.findByIdAndUpdate(
+            studentId,
+            { $inc: { points: pointsToGrant } },
+            { new: true, select: "points" }
+        );
+
+        newBalance = updated?.points ?? null;
 
         // One transaction per achievement so the student's activity reads
         // "Caretaker (Bronze) +10" instead of an opaque lump sum. classroom
@@ -321,7 +337,7 @@ const claimRewards = async (studentId, targets = null) => {
         await PointTransaction.insertMany(transactions);
     }
 
-    return { claimed, pointsGranted: pointsToGrant };
+    return { claimed, pointsGranted: pointsToGrant, points: newBalance };
 };
 
 // The rewards sitting unclaimed, as notification items.

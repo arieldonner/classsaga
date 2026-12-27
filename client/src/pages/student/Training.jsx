@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import api from "../../api/api";
 import CollapsibleSection from "../../components/CollapsibleSection";
+import { useAuth } from "../../context/AuthContext";
 import MasteryGrid from "../../components/MasteryGrid";
 import { ACCESSORY_SLOTS, resolveAccessory } from "../../utils/accessories";
 import "./Training.css";
@@ -41,6 +42,8 @@ const readStoredOperation = () => {
 const readRequestedOperation = (params) => params.get("operation");
 
 const Training = () => {
+    const { updateUser } = useAuth();
+
     const [options, setOptions] = useState(null);
     const [phase, setPhase] = useState("setup"); // setup | drill | summary | grid
     const [error, setError] = useState("");
@@ -455,7 +458,16 @@ const Training = () => {
 
             // The last answer's summary is kept ready; the student decides
             // when to leave the question by pressing Continue.
-            if (data.finished) setSummary(data.summary);
+            if (data.finished) {
+                setSummary(data.summary);
+
+                // Points earned here land in the database but not in the
+                // navbar, whose copy of the user is seeded from localStorage
+                // and only moves when a response updates it.
+                if (typeof data.summary?.points === "number") {
+                    updateUser({ points: data.summary.points });
+                }
+            }
         } catch (err) {
             setError(err.response?.data?.message || "Could not submit that answer.");
         } finally {
