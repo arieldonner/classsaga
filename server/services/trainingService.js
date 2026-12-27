@@ -724,6 +724,11 @@ const completeSet = async ({ session, student, dateKey }) => {
         automaticCount,
         automaticFacts,
         pointsAwarded,
+        // The balance after the award, not the delta. `pointsAwarded` tells the
+        // summary what to celebrate; this tells the navbar what to show, and
+        // the client has no other way to learn it -- its copy of the user comes
+        // from localStorage and only changes when a response updates it.
+        points: student.points,
         pointsCapped,
         bonusXp,
         totalXp,

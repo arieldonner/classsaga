@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/api";
 import AchievementBadge from "../../components/AchievementBadge";
+import { useAuth } from "../../context/AuthContext";
 import { publishPendingRewards } from "../../utils/achievementBus";
 
 // Kept in step with the navbar's bell. The board is the authoritative answer to
@@ -225,6 +226,8 @@ export default function Achievements({
     embedded = false,
     onSummary = null,
 }) {
+    const { updateUser } = useAuth();
+
     const [board, setBoard] = useState([]);
     const [themes, setThemes] = useState([]);
     const [collapsed, setCollapsed] = useState(loadCollapsed);
@@ -268,6 +271,15 @@ export default function Achievements({
             setBoard(next);
             if (res.data.themes) setThemes(res.data.themes);
             publishPendingRewards(countClaimable(next));
+
+            // The navbar's balance lives in AuthContext, which is seeded from
+            // localStorage at login and only moves when a response says so.
+            // Guarded on the type: a claim that paid nothing answers with null,
+            // and writing that into the display would blank the number.
+            if (typeof res.data.points === "number") {
+                updateUser({ points: res.data.points });
+            }
+
             if (res.data.pointsGranted > 0) {
                 setJustClaimed(res.data.pointsGranted);
             }

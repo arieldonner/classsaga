@@ -73,12 +73,21 @@ const claimHandler = (pickTargets) => async (req, res) => {
         }
 
         await evaluate(req.user._id);
-        const { claimed, pointsGranted } = await claimRewards(req.user._id, targets);
+        const { claimed, pointsGranted, points } = await claimRewards(
+            req.user._id,
+            targets
+        );
 
         const metrics = await gatherMetrics(req.user._id);
         const board = await buildBoard(req.user._id, metrics);
 
-        res.json({ board, themes: themeList, claimed, pointsGranted });
+        // `points` is the student's balance after the payout, or null if this
+        // claim paid nothing. The client's copy of the user is seeded from
+        // localStorage and only changes when a response tells it to, so a route
+        // that moves points and does not report the new total leaves the navbar
+        // showing a stale number that surviving a page refresh makes look like
+        // a failed write.
+        res.json({ board, themes: themeList, claimed, pointsGranted, points });
     } catch (err) {
         res.status(500).json({ message: "Failed to claim rewards." });
     }
